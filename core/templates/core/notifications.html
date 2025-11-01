@@ -1,0 +1,17 @@
+{% extends 'core/base.html' %}
+{% block title %}Notifications - Rental Management{% endblock %}
+{% block page_title %}Notifications{% endblock %}
+
+{% block content %}
+<div class="notifications-container">
+    {% for notif in notifications %}
+        <div class="notification-card {% if notif.is_read %}read{% endif %}">
+            <h4>{{ notif.title }}</h4>
+            <p>{{ notif.message }}</p>
+            <small>{{ notif.created_at|timesince }} ago</small>
+        </div>
+    {% empty %}
+        <p>No notifications.</p>
+    {% endfor %}
+</div>
+{% endblock %}

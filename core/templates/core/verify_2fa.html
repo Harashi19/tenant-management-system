@@ -1,0 +1,57 @@
+{% extends 'core/base.html' %}
+{% block title %}Setup 2FA - Security{% endblock %}
+{% block page_title %}Setup Two-Factor Authentication{% endblock %}
+
+{% block content %}
+<div class="card max-width-600">
+    {% if error %}
+        <div class="alert alert-error">{{ error }}</div>
+    {% endif %}
+
+    {% if 'qr_code' in request.POST %}
+        <!-- Step 2: Verify Token -->
+        <h3>Step 2: Verify Setup</h3>
+        <p>1. Scan this QR code with your authenticator app:</p>
+        <div style="text-align: center; margin: 20px 0; background: white; padding: 20px; border-radius: 8px;">
+            <img src="{{ qr_code }}" style="width: 250px; max-width: 100%; border: 2px solid #00bfff;">
+        </div>
+
+        <p>2. Or enter this secret manually:</p>
+        <div style="background: #262626; padding: 12px; border-radius: 6px; font-family: monospace; margin: 10px 0; text-align: center; border: 1px solid #444;">
+            <strong>{{ secret }}</strong>
+        </div>
+
+        <p>3. Enter the 6-digit code from your app:</p>
+
+        <form method="POST">
+            {% csrf_token %}
+            <div class="form-group">
+                <label for="token">Authentication Code</label>
+                <input type="text" name="token" id="token" placeholder="000000" maxlength="6" required autofocus style="font-size: 18px; text-align: center; letter-spacing: 5px;">
+            </div>
+            <button type="submit" name="verify" class="btn btn-success" style="width: 100%;">Verify & Enable</button>
+        </form>
+    {% else %}
+        <!-- Step 1: Start Setup -->
+        <h3>Step 1: Begin Setup</h3>
+        <p>Two-factor authentication adds an extra layer of security to your account.</p>
+
+        <div style="background: rgba(40, 167, 69, 0.1); padding: 15px; border-radius: 8px; border-left: 4px solid #28a745; margin: 20px 0;">
+            <p style="margin: 0;"><strong>Benefits:</strong></p>
+            <ul style="margin: 10px 0; padding-left: 20px;">
+                <li>✓ Requires a code from your phone to login</li>
+                <li>✓ Protects against unauthorized access</li>
+                <li>✓ Backup codes for emergency access</li>
+            </ul>
+        </div>
+
+        <p style="color: #cccccc; font-size: 14px; margin: 20px 0;">You'll need an authenticator app like:</p>
+        <p style="font-size: 13px; color: #999;">Google Authenticator • Authy • Microsoft Authenticator • FreeOTP</p>
+
+        <form method="POST">
+            {% csrf_token %}
+            <button type="submit" name="setup" class="btn btn-primary" style="width: 100%;">Start Setup</button>
+        </form>
+    {% endif %}
+</div>
+{% endblock %}

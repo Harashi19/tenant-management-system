@@ -1,0 +1,186 @@
+{% extends 'core/base.html' %}
+{% block title %}Reports & Analytics - Admin{% endblock %}
+{% block page_title %}Reports & Analytics Dashboard{% endblock %}
+
+{% block content %}
+<div class="reports-container">
+    <!-- Date Range Filter -->
+    <div class="card">
+        <h3>Filter Options</h3>
+        <form method="GET" style="display: flex; gap: 10px;">
+            <div class="form-group" style="margin-bottom: 0;">
+                <label for="days">Days:</label>
+                <select name="days" id="days">
+                    <option value="7" {% if days == 7 %}selected{% endif %}>Last 7 Days</option>
+                    <option value="30" {% if days == 30 %}selected{% endif %}>Last 30 Days</option>
+                    <option value="90" {% if days == 90 %}selected{% endif %}>Last 90 Days</option>
+                    <option value="365" {% if days == 365 %}selected{% endif %}>Last Year</option>
+                </select>
+            </div>
+            <button type="submit" class="btn btn-primary">Update</button>
+        </form>
+    </div>
+
+    <!-- Export Options -->
+    <div class="card">
+        <h3>Export Data</h3>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px;">
+            <a href="{% url 'export_data' %}?type=applications&format=csv" class="btn btn-success">📊 Applications CSV</a>
+            <a href="{% url 'export_data' %}?type=applications&format=pdf" class="btn btn-success">📄 Applications PDF</a>
+            <a href="{% url 'export_data' %}?type=payments&format=csv" class="btn btn-success">💳 Payments CSV</a>
+            <a href="{% url 'export_data' %}?type=tenants&format=csv" class="btn btn-success">👥 Tenants CSV</a>
+            <a href="{% url 'export_data' %}?type=occupancy&format=csv" class="btn btn-success">📈 Occupancy CSV</a>
+            <a href="{% url 'export_data' %}?type=occupancy&format=pdf" class="btn btn-success">📋 Occupancy PDF</a>
+        </div>
+    </div>
+
+    <!-- Application Statistics -->
+    <div class="stats-grid">
+        <div class="stat-card">
+            <h3>Total Applications</h3>
+            <p class="stat-number">{{ total_applications }}</p>
+            <small>Approval Rate: {{ approval_rate }}</small>
+        </div>
+        <div class="stat-card">
+            <h3>Pending Applications</h3>
+            <p class="stat-number" style="color: #ffc107;">{{ pending_apps }}</p>
+        </div>
+        <div class="stat-card">
+            <h3>Approved Applications</h3>
+            <p class="stat-number" style="color: #28a745;">{{ approved_apps }}</p>
+        </div>
+        <div class="stat-card">
+            <h3>Rejected Applications</h3>
+            <p class="stat-number" style="color: #dc3545;">{{ rejected_apps }}</p>
+        </div>
+    </div>
+
+    <!-- Payment Statistics -->
+    <div class="card">
+        <h3>💰 Payment Analytics</h3>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px;">
+            <div>
+                <p><strong>Total Revenue:</strong></p>
+                <p style="font-size: 24px; color: #28a745;">{{ total_revenue }}</p>
+            </div>
+            <div>
+                <p><strong>Approved Payments:</strong></p>
+                <p style="font-size: 24px; color: #00bfff;">{{ approved_payments }}</p>
+            </div>
+            <div>
+                <p><strong>Pending Payments:</strong></p>
+                <p style="font-size: 24px; color: #ffc107;">{{ pending_payments }}</p>
+            </div>
+            <div>
+                <p><strong>Overdue Payments:</strong></p>
+                <p style="font-size: 24px; color: #dc3545;">{{ overdue_payments }}</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Occupancy Statistics -->
+    <div class="card">
+        <h3>🏠 Occupancy Analytics</h3>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px;">
+            <div>
+                <p><strong>Total Beds:</strong> {{ total_beds }}</p>
+                <p><strong>Occupied:</strong> {{ occupied_beds }}</p>
+                <p><strong>Available:</strong> {{ available_beds }}</p>
+                <p><strong>Reserved:</strong> {{ reserved_beds }}</p>
+                <p style="font-size: 18px; font-weight: bold; color: #00bfff;">{{ occupancy_rate }}</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tenant Statistics -->
+    <div class="card">
+        <h3>👥 Tenant Analytics</h3>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px;">
+            <div>
+                <p><strong>Total Tenants:</strong></p>
+                <p style="font-size: 24px;">{{ total_tenants }}</p>
+            </div>
+            <div>
+                <p><strong>Average Rent:</strong></p>
+                <p style="font-size: 24px;">{{ avg_rent }}</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Infraction Statistics -->
+    <div class="card">
+        <h3>⚠️ Infraction Analytics</h3>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px;">
+            <div>
+                <p><strong>Total Infractions:</strong></p>
+                <p style="font-size: 24px;">{{ total_infractions }}</p>
+            </div>
+            <div>
+                <p><strong>Total Charges:</strong></p>
+                <p style="font-size: 24px; color: #dc3545;">{{ total_charges }}</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Maintenance Statistics -->
+    <div class="card">
+        <h3>🔧 Maintenance Analytics</h3>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px;">
+            <div>
+                <p><strong>Open Requests:</strong></p>
+                <p style="font-size: 24px; color: #ffc107;">{{ open_maintenance }}</p>
+            </div>
+            <div>
+                <p><strong>Total Requests:</strong></p>
+                <p style="font-size: 24px;">{{ total_maintenance }}</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Recent Applications -->
+    <div class="card">
+        <h3>Recent Applications</h3>
+        <table class="table">
+            <tr>
+                <th>User</th>
+                <th>Bed</th>
+                <th>Status</th>
+                <th>Created</th>
+                <th>Deadline</th>
+            </tr>
+            {% for app in recent_applications %}
+                <tr>
+                    <td>{{ app.user.username }}</td>
+                    <td>{{ app.bed.room.room_number }}-{{ app.bed.bed_number }}</td>
+                    <td><span class="badge badge-{{ app.status }}">{{ app.status }}</span></td>
+                    <td>{{ app.created_at|date:"M d, Y" }}</td>
+                    <td>{{ app.proof_deadline|date:"M d, Y"|default:"N/A" }}</td>
+                </tr>
+            {% endfor %}
+        </table>
+    </div>
+
+    <!-- Recent Payments -->
+    <div class="card">
+        <h3>Recent Payments</h3>
+        <table class="table">
+            <tr>
+                <th>Tenant</th>
+                <th>Month</th>
+                <th>Amount</th>
+                <th>Status</th>
+                <th>Created</th>
+            </tr>
+            {% for payment in recent_payments %}
+                <tr>
+                    <td>{{ payment.tenant.user.username }}</td>
+                    <td>{{ payment.month|date:"M Y" }}</td>
+                    <td>${{ payment.amount }}</td>
+                    <td><span class="badge badge-{{ payment.proof_status }}">{{ payment.proof_status }}</span></td>
+                    <td>{{ payment.created_at|date:"M d, Y" }}</td>
+                </tr>
+            {% endfor %}
+        </table>
+    </div>
+</div>
+{% endblock %}

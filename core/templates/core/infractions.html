@@ -1,0 +1,48 @@
+
+{% extends 'core/base.html' %}
+{% block title %}Infractions & Charges{% endblock %}
+{% block page_title %}Your Infractions & Charges{% endblock %}
+
+{% block content %}
+<div class="infractions-container">
+    <div class="card">
+        <h3>📋 Infractions History</h3>
+        <table class="table">
+            <tr>
+                <th>Title</th>
+                <th>Description</th>
+                <th>Charge Amount</th>
+                <th>Notes</th>
+                <th>Date</th>
+            </tr>
+            {% for infraction in infractions %}
+                <tr>
+                    <td><strong>{{ infraction.title }}</strong></td>
+                    <td>{{ infraction.description }}</td>
+                    <td style="color: #dc3545; font-weight: bold;">${{ infraction.charge_amount }}</td>
+                    <td>{{ infraction.notes|default:"—" }}</td>
+                    <td>{{ infraction.created_at|date:"M d, Y" }}</td>
+                </tr>
+            {% empty %}
+                <tr><td colspan="5" style="text-align: center;">No infractions on record ✓</td></tr>
+            {% endfor %}
+        </table>
+    </div>
+
+    {% if infractions %}
+        <div class="card">
+            <h3>💰 Summary</h3>
+            <table class="table">
+                <tr>
+                    <td><strong>Total Infractions:</strong></td>
+                    <td>{{ infractions|length }}</td>
+                </tr>
+                <tr>
+                    <td><strong>Total Charges:</strong></td>
+                    <td style="color: #dc3545; font-weight: bold;">${{ total_charges }}</td>
+                </tr>
+            </table>
+        </div>
+    {% endif %}
+</div>
+{% endblock %}

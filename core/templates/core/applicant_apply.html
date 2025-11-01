@@ -1,0 +1,27 @@
+{% extends 'core/base.html' %}
+{% block title %}Apply for Bed - Rental Management{% endblock %}
+{% block page_title %}Apply for Bed{% endblock %}
+
+{% block content %}
+<div class="card max-width-600">
+    <h3>Apply for Bed</h3>
+    
+    <div style="background: rgba(0, 191, 255, 0.1); padding: 20px; border-radius: 8px; margin: 20px 0; border-left: 4px solid #00bfff;">
+        <p><strong>Room:</strong> {{ bed.room.room_number }}</p>
+        <p><strong>Bed Number:</strong> {{ bed.bed_number }}</p>
+        <p><strong>Section:</strong> {{ bed.room.section }}</p>
+        <p><strong>Status:</strong> <span class="badge badge-available">{{ bed.status }}</span></p>
+    </div>
+
+    <form method="POST">
+        {% csrf_token %}
+        <p>Are you sure you want to apply for this bed?</p>
+        <p style="color: #cccccc; font-size: 14px; margin-top: 10px;">After approval, you'll need to upload proof of payment within 7 days.</p>
+        
+        <div style="display: flex; gap: 10px; margin-top: 20px;">
+            <button type="submit" class="btn btn-success">Confirm Application</button>
+            <a href="{% url 'room_list' %}" class="btn btn-secondary">Cancel</a>
+        </div>
+    </form>
+</div>
+{% endblock %}

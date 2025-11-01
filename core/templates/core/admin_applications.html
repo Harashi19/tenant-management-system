@@ -1,0 +1,71 @@
+{% extends 'core/base.html' %}
+{% block title %}Applications - Admin{% endblock %}
+{% block page_title %}Application Review{% endblock %}
+
+{% block content %}
+<div class="applications-container">
+    <table class="table">
+        <tr>
+            <th>Applicant</th>
+            <th>Bed</th>
+            <th>Status</th>
+            <th>Proof</th>
+            <th>Deadline</th>
+            <th>Actions</th>
+        </tr>
+        {% for app in applications %}
+            <tr>
+                <td>{{ app.user.get_full_name }}</td>
+                <td>{{ app.bed }}</td>
+                <td><span class="badge badge-{{ app.status }}">{{ app.status }}</span></td>
+                <td>
+                    {% if app.proof_file %}
+                        <a href="{{ app.proof_file.url }}" target="_blank">📄 View</a>
+                    {% else %}
+                        Pending
+                    {% endif %}
+                </td>
+                <td>{{ app.proof_deadline|date:"M d, Y" }}</td>
+                <td>
+                    {% if app.status == 'pending' %}
+                        <button onclick="approveApp({{ app.id }})" class="btn-small btn-success">Approve</button>
+                        <button onclick="rejectApp({{ app.id }})" class="btn-small btn-danger">Reject</button>
+                    {% endif %}
+                </td>
+            </tr>
+        {% empty %}
+            <tr><td colspan="6">No applications.</td></tr>
+        {% endfor %}
+    </table>
+</div>
+
+<script>
+function approveApp(appId) {
+    fetch(`/admin/approve/${appId}/`, {method: 'POST', headers: {'X-CSRFToken': getCookie('csrftoken')}})
+        .then(r => r.json())
+        .then(d => location.reload());
+}
+
+function rejectApp(appId) {
+    if(confirm('Reject this application?')) {
+        // Add rejection logic
+        location.reload();
+    }
+}
+
+function getCookie(name) {
+    let cookieValue = null;
+    if (document.cookie && document.cookie !== '') {
+        const cookies = document.cookie.split(';');
+        for (let i = 0; i < cookies.length; i++) {
+            const cookie = cookies[i].trim();
+            if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                break;
+            }
+        }
+    }
+    return cookieValue;
+}
+</script>
+{% endblock %}

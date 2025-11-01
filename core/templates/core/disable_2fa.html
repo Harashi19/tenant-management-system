@@ -1,0 +1,29 @@
+{% extends 'core/base.html' %}
+{% block title %}Disable 2FA - Security{% endblock %}
+{% block page_title %}Disable Two-Factor Authentication{% endblock %}
+
+{% block content %}
+<div class="card max-width-600">
+    {% if error %}
+        <div class="alert alert-error">{{ error }}</div>
+    {% endif %}
+
+    <div style="background: rgba(220, 53, 69, 0.1); padding: 15px; border-radius: 8px; border-left: 4px solid #dc3545; margin-bottom: 20px;">
+        <h3 style="color: #dc3545; margin-top: 0;">⚠️ Disable 2FA</h3>
+        <p>Disabling 2FA will reduce the security of your account. Continue only if you're sure.</p>
+    </div>
+
+    <form method="POST">
+        {% csrf_token %}
+        <div class="form-group">
+            <label for="password">Enter Your Password to Confirm</label>
+            <input type="password" id="password" name="password" required>
+        </div>
+
+        <div style="display: flex; gap: 10px;">
+            <button type="submit" class="btn btn-danger">Disable 2FA</button>
+            <a href="{% url 'dashboard' %}" class="btn btn-secondary">Cancel</a>
+        </div>
+    </form>
+</div>
+{% endblock %}

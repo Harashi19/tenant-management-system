@@ -1,0 +1,35 @@
+{% extends 'core/base.html' %}
+{% block title %}Backup Codes - 2FA{% endblock %}
+{% block page_title %}Backup Codes - Save Immediately{% endblock %}
+
+{% block content %}
+<div class="card max-width-600">
+    <div style="background: rgba(255, 193, 7, 0.1); padding: 15px; border-radius: 8px; margin-bottom: 20px; border-left: 4px solid #ffc107;">
+        <h3 style="color: #ffc107; margin-top: 0;">⚠️ Save Your Backup Codes</h3>
+        <p>These codes will be your <strong>ONLY</strong> way to access your account if you lose your authenticator device.</p>
+    </div>
+
+    <h4>Your Backup Codes:</h4>
+    <div style="background: #262626; padding: 20px; border-radius: 8px; margin: 20px 0; font-family: 'Courier New', monospace; border: 1px solid #444;">
+        {% for code in backup_codes %}
+            <div style="padding: 8px 0; border-bottom: 1px solid #444; font-size: 14px;">
+                {{ forloop.counter }}. <strong>{{ code }}</strong>
+            </div>
+        {% endfor %}
+    </div>
+
+    <div style="background: rgba(220, 53, 69, 0.1); padding: 15px; border-radius: 8px; border-left: 4px solid #dc3545;">
+        <p><strong>Important:</strong></p>
+        <ul style="margin: 10px 0; padding-left: 20px;">
+            <li>✓ Keep these codes in a safe place</li>
+            <li>✓ Each code can only be used once</li>
+            <li>✓ Never share these codes with anyone</li>
+            <li>✓ Consider printing this page or saving to password manager</li>
+        </ul>
+    </div>
+
+    <div style="margin-top: 20px;">
+        <a href="{% url 'dashboard' %}" class="btn btn-success">I've Saved My Codes</a>
+    </div>
+</div>
+{% endblock %}

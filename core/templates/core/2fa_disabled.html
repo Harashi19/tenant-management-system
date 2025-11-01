@@ -1,0 +1,16 @@
+{% extends 'core/base.html' %}
+{% block title %}2FA Disabled - Security{% endblock %}
+{% block page_title %}Two-Factor Authentication Disabled{% endblock %}
+
+{% block content %}
+<div class="card max-width-600" style="text-align: center;">
+    <div style="background: rgba(220, 53, 69, 0.1); padding: 20px; border-radius: 8px; margin-bottom: 20px;">
+        <h3 style="color: #dc3545; margin-top: 0;">✗ 2FA Disabled</h3>
+        <p>Two-factor authentication has been successfully disabled on your account.</p>
+        <p style="color: #ffc107; font-weight: bold;">⚠️ Your account is now less secure. Consider re-enabling 2FA.</p>
+    </div>
+
+    <a href="{% url 'dashboard' %}" class="btn btn-primary">Back to Dashboard</a>
+    <a href="{% url 'setup_2fa' %}" class="btn btn-success" style="margin-left: 10px;">Re-enable 2FA</a>
+</div>
+{% endblock %}

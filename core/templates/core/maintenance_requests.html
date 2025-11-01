@@ -1,0 +1,38 @@
+{% extends 'core/base.html' %}
+{% block title %}Maintenance - Rental Management{% endblock %}
+{% block page_title %}Maintenance Requests{% endblock %}
+
+{% block content %}
+<div class="maintenance-container">
+    <div class="card">
+        <h3>New Request</h3>
+        <form method="POST">
+            {% csrf_token %}
+            {{ form.as_p }}
+            <button type="submit" class="btn btn-primary">Submit Request</button>
+        </form>
+    </div>
+
+    <div class="card">
+        <h3>Your Requests</h3>
+        <table class="table">
+            <tr>
+                <th>Title</th>
+                <th>Status</th>
+                <th>Assigned To</th>
+                <th>Date</th>
+            </tr>
+            {% for req in maintenance %}
+                <tr>
+                    <td>{{ req.title }}</td>
+                    <td><span class="badge badge-{{ req.status }}">{{ req.status }}</span></td>
+                    <td>{{ req.assigned_to.get_full_name|default:"Unassigned" }}</td>
+                    <td>{{ req.created_at|date:"M d, Y" }}</td>
+                </tr>
+            {% empty %}
+                <tr><td colspan="4">No maintenance requests.</td></tr>
+            {% endfor %}
+        </table>
+    </div>
+</div>
+{% endblock %}

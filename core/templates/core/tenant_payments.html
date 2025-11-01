@@ -1,0 +1,185 @@
+{% extends 'core/base.html' %}
+{% block title %}Payments - Rental Management{% endblock %}
+{% block page_title %}Payment History{% endblock %}
+
+{% block content %}
+<div class="payments-container">
+    <!-- Summary Cards -->
+    {% if profile.role == 'tenant' and tenant %}
+    <div class="stats-grid">
+        <div class="stat-card">
+            <h3>Monthly Rent</h3>
+            <p class="stat-number">${{ tenant.monthly_rent }}</p>
+        </div>
+        <div class="stat-card">
+            <h3>Total Payments</h3>
+            <p class="stat-number">{{ payments.count }}</p>
+        </div>
+        <div class="stat-card">
+            <h3>Approved</h3>
+            <p class="stat-number" style="color: #28a745;">{{ approved_count }}</p>
+        </div>
+        <div class="stat-card">
+            <h3>Pending</h3>
+            <p class="stat-number" style="color: #ffc107;">{{ pending_count }}</p>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Payments Table -->
+    <div class="card">
+        <h3>💳 Payment History</h3>
+        
+        {% if payments %}
+            <div style="overflow-x: auto;">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>Month</th>
+                            <th>Amount</th>
+                            <th>Status</th>
+                            <th>Proof</th>
+                            <th>Submitted</th>
+                            {% if profile.role == 'admin' %}
+                            <th>Approved</th>
+                            {% endif %}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for payment in payments %}
+                            <tr>
+                                <td>
+                                    <strong>{{ payment.month|date:"F Y" }}</strong>
+                                </td>
+                                <td>
+                                    <span style="font-weight: bold; color: #00bfff;">
+                                        ${{ payment.amount }}
+                                    </span>
+                                </td>
+                                <td>
+                                    <span class="badge badge-{{ payment.proof_status }}">
+                                        {{ payment.proof_status|upper }}
+                                    </span>
+                                </td>
+                                <td>
+                                    {% if payment.proof_file %}
+                                        <a href="{{ payment.proof_file.url }}" target="_blank" class="btn-small btn-primary">
+                                            📄 View
+                                        </a>
+                                    {% else %}
+                                        <span style="color: #999;">No file</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {{ payment.created_at|date:"M d, Y" }}
+                                </td>
+                                {% if profile.role == 'admin' %}
+                                <td>
+                                    {% if payment.approved_at %}
+                                        {{ payment.approved_at|date:"M d, Y" }}
+                                    {% else %}
+                                        <span style="color: #999;">—</span>
+                                    {% endif %}
+                                </td>
+                                {% endif %}
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Summary Section -->
+            <div style="margin-top: 30px; padding: 20px; background-color: var(--bg-tertiary); border-radius: 8px; border-left: 4px solid var(--accent);">
+                <h4 style="margin-top: 0;">Payment Summary</h4>
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px;">
+                    <div>
+                        <p style="color: var(--text-secondary); margin: 0;">Total Payments</p>
+                        <p style="font-size: 24px; color: var(--accent); font-weight: bold;">{{ payments.count }}</p>
+                    </div>
+                    <div>
+                        <p style="color: var(--text-secondary); margin: 0;">Total Amount</p>
+                        <p style="font-size: 24px; color: #00bfff; font-weight: bold;">${{ total_amount }}</p>
+                    </div>
+                    <div>
+                        <p style="color: var(--text-secondary); margin: 0;">Approved</p>
+                        <p style="font-size: 24px; color: #28a745; font-weight: bold;">{{ approved_count }}</p>
+                    </div>
+                    <div>
+                        <p style="color: var(--text-secondary); margin: 0;">Pending Review</p>
+                        <p style="font-size: 24px; color: #ffc107; font-weight: bold;">{{ pending_count }}</p>
+                    </div>
+                </div>
+            </div>
+
+        {% else %}
+            <div style="text-align: center; padding: 40px; color: var(--text-secondary);">
+                <p style="font-size: 18px; margin: 0;">No payments yet.</p>
+                <p style="font-size: 14px; margin: 10px 0 0 0;">Payments will appear here once created.</p>
+            </div>
+        {% endif %}
+    </div>
+
+    <!-- Payment Information -->
+    {% if profile.role == 'tenant' %}
+    <div class="card" style="background: rgba(0, 191, 255, 0.05); border-left: 4px solid var(--accent);">
+        <h4>ℹ️ Payment Information</h4>
+        <ul style="margin: 10px 0; padding-left: 20px; color: var(--text-secondary);">
+            <li>Monthly rent is <strong>${{ tenant.monthly_rent }}</strong></li>
+            <li>Upload proof of payment for each month</li>
+            <li>Payments are reviewed by administrators</li>
+            <li>Once approved, your account is updated</li>
+            <li>Keep receipts for your records</li>
+        </ul>
+    </div>
+    {% endif %}
+
+    <!-- Admin Actions -->
+    {% if profile.role == 'admin' and payments %}
+    <div class="card">
+        <h4>Admin Actions</h4>
+        <p style="color: var(--text-secondary);">Export payment records:</p>
+        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+            <a href="{% url 'export_data' %}?type=payments&format=csv" class="btn btn-success">
+                📊 Export as CSV
+            </a>
+            <a href="{% url 'export_data' %}?type=payments&format=pdf" class="btn btn-success">
+                📄 Export as PDF
+            </a>
+        </div>
+    </div>
+    {% endif %}
+
+</div>
+
+<style>
+.payments-container {
+    animation: fadeIn 0.5s ease-in;
+}
+
+@keyframes fadeIn {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.table tbody tr {
+    transition: all 0.3s ease;
+}
+
+.table tbody tr:hover {
+    background-color: rgba(0, 191, 255, 0.1);
+    transform: scale(1.01);
+}
+
+.btn-small {
+    padding: 6px 12px;
+    font-size: 12px;
+}
+</style>
+
+{% endblock %}
