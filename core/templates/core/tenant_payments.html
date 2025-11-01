@@ -29,93 +29,93 @@
     <!-- Payments Table -->
     <div class="card">
         <h3>💳 Payment History</h3>
-        
+
         {% if payments %}
-            <div style="overflow-x: auto;">
-                <table class="table">
-                    <thead>
-                        <tr>
-                            <th>Month</th>
-                            <th>Amount</th>
-                            <th>Status</th>
-                            <th>Proof</th>
-                            <th>Submitted</th>
-                            {% if profile.role == 'admin' %}
-                            <th>Approved</th>
-                            {% endif %}
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for payment in payments %}
-                            <tr>
-                                <td>
-                                    <strong>{{ payment.month|date:"F Y" }}</strong>
-                                </td>
-                                <td>
+        <div style="overflow-x: auto;">
+            <table class="table">
+                <thead>
+                <tr>
+                    <th>Month</th>
+                    <th>Amount</th>
+                    <th>Status</th>
+                    <th>Proof</th>
+                    <th>Submitted</th>
+                    {% if profile.role == 'admin' %}
+                    <th>Approved</th>
+                    {% endif %}
+                </tr>
+                </thead>
+                <tbody>
+                {% for payment in payments %}
+                <tr>
+                    <td>
+                        <strong>{{ payment.month|date:"F Y" }}</strong>
+                    </td>
+                    <td>
                                     <span style="font-weight: bold; color: #00bfff;">
                                         ${{ payment.amount }}
                                     </span>
-                                </td>
-                                <td>
+                    </td>
+                    <td>
                                     <span class="badge badge-{{ payment.proof_status }}">
                                         {{ payment.proof_status|upper }}
                                     </span>
-                                </td>
-                                <td>
-                                    {% if payment.proof_file %}
-                                        <a href="{{ payment.proof_file.url }}" target="_blank" class="btn-small btn-primary">
-                                            📄 View
-                                        </a>
-                                    {% else %}
-                                        <span style="color: #999;">No file</span>
-                                    {% endif %}
-                                </td>
-                                <td>
-                                    {{ payment.created_at|date:"M d, Y" }}
-                                </td>
-                                {% if profile.role == 'admin' %}
-                                <td>
-                                    {% if payment.approved_at %}
-                                        {{ payment.approved_at|date:"M d, Y" }}
-                                    {% else %}
-                                        <span style="color: #999;">—</span>
-                                    {% endif %}
-                                </td>
-                                {% endif %}
-                            </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-            </div>
+                    </td>
+                    <td>
+                        {% if payment.proof_file %}
+                        <a href="{{ payment.proof_file.url }}" target="_blank" class="btn-small btn-primary">
+                            📄 View
+                        </a>
+                        {% else %}
+                        <span style="color: #999;">No file</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {{ payment.created_at|date:"M d, Y" }}
+                    </td>
+                    {% if profile.role == 'admin' %}
+                    <td>
+                        {% if payment.approved_at %}
+                        {{ payment.approved_at|date:"M d, Y" }}
+                        {% else %}
+                        <span style="color: #999;">—</span>
+                        {% endif %}
+                    </td>
+                    {% endif %}
+                </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
 
-            <!-- Summary Section -->
-            <div style="margin-top: 30px; padding: 20px; background-color: var(--bg-tertiary); border-radius: 8px; border-left: 4px solid var(--accent);">
-                <h4 style="margin-top: 0;">Payment Summary</h4>
-                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px;">
-                    <div>
-                        <p style="color: var(--text-secondary); margin: 0;">Total Payments</p>
-                        <p style="font-size: 24px; color: var(--accent); font-weight: bold;">{{ payments.count }}</p>
-                    </div>
-                    <div>
-                        <p style="color: var(--text-secondary); margin: 0;">Total Amount</p>
-                        <p style="font-size: 24px; color: #00bfff; font-weight: bold;">${{ total_amount }}</p>
-                    </div>
-                    <div>
-                        <p style="color: var(--text-secondary); margin: 0;">Approved</p>
-                        <p style="font-size: 24px; color: #28a745; font-weight: bold;">{{ approved_count }}</p>
-                    </div>
-                    <div>
-                        <p style="color: var(--text-secondary); margin: 0;">Pending Review</p>
-                        <p style="font-size: 24px; color: #ffc107; font-weight: bold;">{{ pending_count }}</p>
-                    </div>
+        <!-- Summary Section -->
+        <div style="margin-top: 30px; padding: 20px; background-color: var(--bg-tertiary); border-radius: 8px; border-left: 4px solid var(--accent);">
+            <h4 style="margin-top: 0;">Payment Summary</h4>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px;">
+                <div>
+                    <p style="color: var(--text-secondary); margin: 0;">Total Payments</p>
+                    <p style="font-size: 24px; color: var(--accent); font-weight: bold;">{{ payments.count }}</p>
+                </div>
+                <div>
+                    <p style="color: var(--text-secondary); margin: 0;">Total Amount</p>
+                    <p style="font-size: 24px; color: #00bfff; font-weight: bold;">${{ total_amount }}</p>
+                </div>
+                <div>
+                    <p style="color: var(--text-secondary); margin: 0;">Approved</p>
+                    <p style="font-size: 24px; color: #28a745; font-weight: bold;">{{ approved_count }}</p>
+                </div>
+                <div>
+                    <p style="color: var(--text-secondary); margin: 0;">Pending Review</p>
+                    <p style="font-size: 24px; color: #ffc107; font-weight: bold;">{{ pending_count }}</p>
                 </div>
             </div>
+        </div>
 
         {% else %}
-            <div style="text-align: center; padding: 40px; color: var(--text-secondary);">
-                <p style="font-size: 18px; margin: 0;">No payments yet.</p>
-                <p style="font-size: 14px; margin: 10px 0 0 0;">Payments will appear here once created.</p>
-            </div>
+        <div style="text-align: center; padding: 40px; color: var(--text-secondary);">
+            <p style="font-size: 18px; margin: 0;">No payments yet.</p>
+            <p style="font-size: 14px; margin: 10px 0 0 0;">Payments will appear here once created.</p>
+        </div>
         {% endif %}
     </div>
 
@@ -131,7 +131,21 @@
             <li>Keep receipts for your records</li>
         </ul>
     </div>
+
+    <div class="card" style="background: rgba(0, 191, 255, 0.05); border-left: 4px solid var(--accent);">
+
+        {% for payment in payments %}
+        {% if payment.proof_status == 'pending' %}
+        <div class="alert alert-warning">
+            Payment for {{ payment.month|date:"F Y" }} is awaiting admin review.
+            <a href="{% url 'upload_payment_proof' payment.id %}" class="btn btn-primary btn-small">Upload/Replace
+                Proof</a>
+        </div>
+        {% endif %}
+        {% endfor %}
+    </div>
     {% endif %}
+
 
     <!-- Admin Actions -->
     {% if profile.role == 'admin' and payments %}
@@ -147,39 +161,49 @@
             </a>
         </div>
     </div>
+    <div class="card">
+        <form method="post">
+            {% csrf_token %}
+            <label>Payment Amount:</label>
+            <input type="number" step="0.01" name="amount" value="{{ payment.amount }}" required>
+            <button name="action" value="approve" type="submit">Approve</button>
+            <button name="action" value="reject" type="submit">Reject</button>
+        </form>
+    </div>
+
     {% endif %}
 
 </div>
 
 <style>
-.payments-container {
-    animation: fadeIn 0.5s ease-in;
-}
-
-@keyframes fadeIn {
-    from {
-        opacity: 0;
-        transform: translateY(10px);
+    .payments-container {
+        animation: fadeIn 0.5s ease-in;
     }
-    to {
-        opacity: 1;
-        transform: translateY(0);
+
+    @keyframes fadeIn {
+        from {
+            opacity: 0;
+            transform: translateY(10px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
     }
-}
 
-.table tbody tr {
-    transition: all 0.3s ease;
-}
+    .table tbody tr {
+        transition: all 0.3s ease;
+    }
 
-.table tbody tr:hover {
-    background-color: rgba(0, 191, 255, 0.1);
-    transform: scale(1.01);
-}
+    .table tbody tr:hover {
+        background-color: rgba(0, 191, 255, 0.1);
+        transform: scale(1.01);
+    }
 
-.btn-small {
-    padding: 6px 12px;
-    font-size: 12px;
-}
+    .btn-small {
+        padding: 6px 12px;
+        font-size: 12px;
+    }
 </style>
 
 {% endblock %}
