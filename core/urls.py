@@ -2,14 +2,13 @@ from django.urls import path, include
 from rest_framework.routers import DefaultRouter
 from . import views
 from .api_views import (
-    RoomViewSet, BedViewSet, ApplicationViewSet,
+    RoomViewSet,  ApplicationViewSet,
     PaymentViewSet, TenantViewSet, api_login, api_logout, api_dashboard
 )
 
 # API Router
 router = DefaultRouter()
 router.register(r'rooms', RoomViewSet, basename='api-room')
-router.register(r'beds', BedViewSet, basename='api-bed')
 router.register(r'applications', ApplicationViewSet, basename='api-application')
 router.register(r'payments', PaymentViewSet, basename='api-payment')
 router.register(r'tenants', TenantViewSet, basename='api-tenant')
@@ -24,7 +23,7 @@ web_urlpatterns = [
     # Main Views
     path('', views.dashboard, name='dashboard'),
     path('rooms/', views.room_list, name='room_list'),
-    path('apply/<int:bed_id>/', views.apply_for_bed, name='apply'),
+    path('apply/<int:room_id>/', views.apply_for_room, name='apply'),
     path('upload-proof/<int:app_id>/', views.upload_proof, name='upload_proof'),
     path('applications/withdraw/<int:app_id>/', views.withdraw_application, name='withdraw_application'),
 

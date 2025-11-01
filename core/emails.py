@@ -18,7 +18,7 @@ class EmailManager:
 
         context = {
             'username': application.user.username,
-            'bed': f"{application.bed.room.room_number}-{application.bed.bed_number}",
+            'bed': f"{application.room.room.room_number}-{application.room.bed_number}",
             'deadline': application.proof_deadline.strftime('%Y-%m-%d'),
         }
 
@@ -41,7 +41,7 @@ class EmailManager:
 
         context = {
             'username': application.user.username,
-            'bed': f"{application.bed.room.room_number}-{application.bed.bed_number}",
+            'bed': f"{application.room.room.room_number}-{application.room.bed_number}",
         }
 
         html_message = f"""
@@ -65,7 +65,7 @@ class EmailManager:
         <h2>Payment Reminder</h2>
         <p>Hi {tenant.user.username},</p>
         <p>This is a reminder that your monthly rent of ${tenant.monthly_rent} is due.</p>
-        <p><strong>Room:</strong> {tenant.bed.room.room_number if tenant.bed else 'N/A'}</p>
+        <p><strong>Room:</strong> {tenant.room.room.room_number if tenant.room else 'N/A'}</p>
         <p>Please upload your payment proof in the dashboard.</p>
         <p><a href="{settings.SITE_URL}/payments/">Pay Now</a></p>
         """

@@ -1,9 +1,5 @@
 from django.contrib import admin, messages
-from django.http import HttpResponse
-from django.db.models import Q
 from .models import *
-import csv
-from datetime import datetime
 
 @admin.register(UserProfile)
 class UserProfileAdmin(admin.ModelAdmin):
@@ -22,27 +18,10 @@ class RoomAdmin(admin.ModelAdmin):
     list_filter = ('section', 'created_at')
     search_fields = ('room_number',)
 
-@admin.register(Bed)
-class BedAdmin(admin.ModelAdmin):
-    list_display = ('bed_number', 'room', 'status', 'created_at')
-    list_filter = ('status', 'room__section')
-    search_fields = ('bed_number', 'room__room_number')
-
-    def mark_beds_available(modeladmin, request, queryset):
-        """Mark beds as available"""
-        updated = queryset.update(status='available')
-        modeladmin.message_user(request, f'{updated} beds marked available.', messages.SUCCESS)
-
-    def mark_beds_occupied(modeladmin, request, queryset):
-        """Mark beds as occupied"""
-        updated = queryset.update(status='occupied')
-        modeladmin.message_user(request, f'{updated} beds marked occupied.', messages.SUCCESS)
-
-    actions = [mark_beds_available, mark_beds_occupied]
 
 @admin.register(Application)
 class ApplicationAdmin(admin.ModelAdmin):
-    list_display = ('id', 'user', 'bed', 'status', 'proof_status', 'created_at')
+    list_display = ('id', 'user', 'room', 'status', 'proof_status', 'created_at')
     list_filter = ('status', 'proof_status', 'created_at')
     search_fields = ('user__username', 'bed__room__room_number')
     readonly_fields = ('created_at', 'updated_at')
@@ -70,7 +49,7 @@ class ApplicationAdmin(admin.ModelAdmin):
 
 @admin.register(Tenant)
 class TenantAdmin(admin.ModelAdmin):
-    list_display = ('user', 'bed', 'monthly_rent', 'check_in_date', 'created_at')
+    list_display = ('user', 'room', 'monthly_rent', 'check_in_date', 'created_at')
     list_filter = ('check_in_date', 'created_at')
     search_fields = ('user__username', 'bed__room__room_number')
 

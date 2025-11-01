@@ -27,8 +27,8 @@ class ExportManager:
                 app.id,
                 app.user.username,
                 app.user.email,
-                app.bed.bed_number,
-                app.bed.room.room_number,
+                app.room.bed_number,
+                app.room.room.room_number,
                 app.status,
                 app.proof_status,
                 app.created_at.strftime('%Y-%m-%d %H:%M'),
@@ -73,8 +73,8 @@ class ExportManager:
             writer.writerow([
                 tenant.user.username,
                 tenant.user.email,
-                tenant.bed.room.room_number if tenant.bed else 'N/A',
-                tenant.bed.bed_number if tenant.bed else 'N/A',
+                tenant.room.room.room_number if tenant.room else 'N/A',
+                tenant.room.bed_number if tenant.room else 'N/A',
                 f"${tenant.monthly_rent}",
                 tenant.check_in_date.strftime('%Y-%m-%d') if tenant.check_in_date else 'N/A',
                 tenant.check_out_date.strftime('%Y-%m-%d') if tenant.check_out_date else 'N/A'
@@ -133,7 +133,7 @@ class ExportManager:
             data.append([
                 str(app.id),
                 app.user.username,
-                f"{app.bed.room.room_number}-{app.bed.bed_number}",
+                f"{app.room.room.room_number}-{app.room.bed_number}",
                 app.status,
                 app.proof_status,
                 app.proof_deadline.strftime('%Y-%m-%d') if app.proof_deadline else 'N/A'

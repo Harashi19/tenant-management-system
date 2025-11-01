@@ -111,82 +111,62 @@ def dashboard(request):
 def room_list(request):
     profile, _ = UserProfile.objects.get_or_create(user=request.user)
 
-    # Base queryset with bed counts
-    rooms = Room.objects.annotate(
-        total_beds=Count('beds', distinct=True),
-        occupied_beds=Count('beds', filter=Q(beds__status='occupied'), distinct=True),
-        available_beds=Count('beds', filter=Q(beds__status='available'), distinct=True),
-        reserved_beds=Count('beds', filter=Q(beds__status='reserved'), distinct=True)
-    )
-
-    # Filter by gender section for applicants
+    rooms = Room.objects.all()
     if profile.role == 'applicant':
         if profile.gender:
             try:
                 section = Section.objects.get(gender=profile.gender)
                 rooms = rooms.filter(section=section)
-                # Only show rooms with available beds for applicants
-                rooms = rooms.filter(available_beds__gt=0)
             except Section.DoesNotExist:
                 rooms = Room.objects.none()
         else:
             rooms = Room.objects.none()
 
-    return render(request, 'core/room_list.html', {'rooms': rooms, 'profile': profile})
-
-
-from django.utils import timezone
-from datetime import timedelta
+    # Show only rooms with slots
+    available_rooms = [room for room in rooms if room.available_slots() > 0]
+    return render(request, 'core/room_list.html', {'rooms': available_rooms, 'profile': profile})
 
 
 @login_required(login_url='login')
-def apply_for_bed(request, bed_id):
-    bed = get_object_or_404(Bed, id=bed_id)
-
-    # Gender check: Only apply for beds in applicant's section
+def apply_for_room(request, room_id):
+    room = get_object_or_404(Room, id=room_id)
     profile = request.user.userprofile
-    if bed.room.section.gender and bed.room.section.gender != profile.gender:
-        # Optional: add a message!
+
+    # Gender check: Only apply for rooms in applicant's section
+    if room.section.gender and room.section.gender != profile.gender:
         return redirect('room_list')
 
-    # Prevent duplicate active applications for this bed by this user
+    # Only allow if applicant doesn't already have an active application in any room
     active_statuses = ['pending', 'pre-approved', 'final-approved']
-    if Application.objects.filter(user=request.user, bed=bed, status__in=active_statuses).exists():
-        # Optional: add a notification
-        return redirect('dashboard')
-
-    if bed.status != 'available':
-        return redirect('room_list')
-    active_statuses = ['pending', 'pre-approved', 'final-approved']
-
     if Application.objects.filter(user=request.user, status__in=active_statuses).exists():
-        # Block applying, show a notification or redirect with a message
         Notification.objects.create(
             user=request.user,
             title="Application Not Allowed",
-            message="You must complete or withdraw your current application before applying for another bed."
+            message="You must complete or withdraw your current application before applying for another room."
         )
         return redirect('dashboard')
+
+    # Ensure capacity not full
+    if room.available_slots() <= 0:
+        messages.error(request, "This room is already full.")
+        return redirect('room_list')
 
     if request.method == 'POST':
         app = Application.objects.create(
             user=request.user,
-            bed=bed,
+            room=room,
             status='pending',
             proof_deadline=timezone.now() + timedelta(days=7)
         )
-        bed.status = 'reserved'
-        bed.save()
-
         Notification.objects.create(
             user=request.user,
             title="Application Submitted",
-            message=f"Your application for {bed} is pending admin approval."
+            message=f"Your application for {room} is pending admin approval."
         )
         AuditLog.objects.create(
             user=request.user,
-            action='Apply for Bed',
-            description=f"Applied for {bed}"
+            action='Apply for Room',
+            description=f"Applied for {room}"
         )
         return redirect('dashboard')
 
@@ -211,26 +191,20 @@ def withdraw_application(request, app_id):
         if app.status in ['pending', 'pre-approved']:
             app.status = 'withdrawn'
             app.save()
-            # Unreserve the bed
-            bed = app.bed
-            if bed.status == 'reserved':
-                bed.status = 'available'
-                bed.save()
             Notification.objects.create(
                 user=request.user,
                 title="Application Withdrawn",
-                message=f"You have withdrawn your application for {bed}."
+                message=f"You have withdrawn your application for {app.room}."
             )
             AuditLog.objects.create(
                 user=request.user,
                 action='Withdraw Application',
-                description=f"Withdrew application #{app.id} for {bed}"
+                description=f"Withdrew application #{app.id} for {app.room}"
             )
-            messages.success(request, "Application withdrawn and bed is now available.")
+            messages.success(request, "Application withdrawn and room slot is now available.")
         else:
             messages.error(request, "Cannot withdraw at this stage.")
     return redirect('dashboard')
-
 
 
 @login_required(login_url='login')
@@ -261,11 +235,6 @@ def admin_preapprove_application(request, app_id):
     return redirect(request.META.get('HTTP_REFERER', '/admin/applications/'))
 
 
-from django.contrib.auth.decorators import login_required, user_passes_test
-from django.shortcuts import get_object_or_404, redirect
-from django.contrib import messages
-from .models import Application, UserProfile, Tenant
-
 @login_required
 @user_passes_test(is_admin)
 def admin_finalapprove_application(request, app_id):
@@ -284,28 +253,26 @@ def admin_finalapprove_application(request, app_id):
             tenant, created = Tenant.objects.get_or_create(
                 user=app.user,
                 defaults={
-                    'bed': app.bed,
-                    'monthly_rent': 0,    # Set as needed per your logic
-                    'down_payment': 0,    # Set as needed per your logic
+                    'room': app.room,
+                    'monthly_rent': 90,  # Set as needed per your logic
+                    'down_payment': 0,  # Set as needed per your logic
                 }
             )
-            # If already exists, update bed assignment if needed
-            if not created and tenant.bed != app.bed:
-                tenant.bed = app.bed
+            # If already exists, update room assignment if needed
+            if not created and tenant.room != app.room:
+                tenant.room = app.room
                 tenant.save()
 
-            # Notification to the user
             Notification.objects.create(
                 user=app.user,
                 title="Congratulations!",
-                message=f"Your application is fully approved. You are now a tenant and have been assigned to {app.bed}."
+                message=f"Your application is fully approved. You are now a tenant in {app.room}."
             )
 
-            # Audit log
             AuditLog.objects.create(
                 user=request.user,
                 action='Final Application Approval',
-                description=f"Final approved application {app.id} and promoted {app.user.username} to tenant of bed {app.bed}."
+                description=f"Final approved application {app.id} and promoted {app.user.username} to tenant of room {app.room}."
             )
 
             messages.success(request, "Final approval complete. Applicant is now a tenant.")
@@ -322,11 +289,6 @@ def reject_application(request, app_id):
         if app.status in ['pending', 'pre-approved']:
             app.status = 'rejected'
             app.save()
-            # Unreserve the bed
-            bed = app.bed
-            if bed.status == 'reserved':
-                bed.status = 'available'
-                bed.save()
             AuditLog.objects.create(
                 user=request.user,
                 action='Reject Application',
@@ -335,9 +297,9 @@ def reject_application(request, app_id):
             Notification.objects.create(
                 user=app.user,
                 title="Application Rejected",
-                message=f"Your application for bed {bed} was rejected. You may now apply for another bed."
+                message=f"Your application for room {app.room} was rejected. You may now apply for another room."
             )
-            messages.success(request, "Application rejected and bed unreserved.")
+            messages.success(request, "Application rejected.")
         else:
             messages.warning(request, "Application cannot be rejected at this stage.")
     return redirect(request.META.get('HTTP_REFERER', '/admin/applications/'))
@@ -353,28 +315,26 @@ def reverse_rejection(request, app_id):
             messages.error(request, "Only rejected applications can be reversed.")
             return redirect(request.META.get('HTTP_REFERER', '/admin/applications/'))
 
-        original_bed = app.bed
+        original_room = app.room
 
-        # Check if original bed is available
-        if original_bed.status == 'available':
-            assigned_bed = original_bed
+        # Check if original room has capacity
+        if original_room.available_slots() > 0:
+            assigned_room = original_room
         else:
-            # Find a new available bed in the same section/gender
+            # Find a different room in same section/gender with available slot
             user_gender = app.user.userprofile.gender
-            available_beds = Bed.objects.filter(
-                room__section__gender=user_gender,
-                status='available'
-            ).exclude(id=original_bed.id)
-            if available_beds.exists():
-                assigned_bed = available_beds.first()
-                app.bed = assigned_bed
+            available_rooms = Room.objects.filter(
+                section__gender=user_gender
+            )
+            # Only rooms with slots
+            available_rooms = [room for room in available_rooms if
+                               room.available_slots() > 0 and room.id != original_room.id]
+            if available_rooms:
+                assigned_room = available_rooms[0]
+                app.room = assigned_room
             else:
-                messages.error(request, "No available slot matching the user's gender. Cannot reverse.")
+                messages.error(request, "No available slot matching the user's gender/section. Cannot reverse.")
                 return redirect(request.META.get('HTTP_REFERER', '/admin/applications/'))
-
-        # Set bed to reserved again and update application status
-        assigned_bed.status = 'reserved'
-        assigned_bed.save()
 
         app.status = 'pending'  # or 'pre-approved' based on your flow
         app.save()
@@ -382,21 +342,20 @@ def reverse_rejection(request, app_id):
         Notification.objects.create(
             user=app.user,
             title="Application Reinstated",
-            message=f"Your application has been reopened and you have been assigned bed {assigned_bed}."
+            message=f"Your application has been reopened and you have been assigned to room {assigned_room}."
         )
         AuditLog.objects.create(
             user=request.user,
             action='Reverse Application Rejection',
             description=(
                 f"Reversed rejection for application {app.id} - "
-                f"assigned bed {assigned_bed} to user {app.user.username}"
+                f"assigned room {assigned_room} to user {app.user.username}"
             )
         )
         messages.success(
-            request, f"Rejection reversed. Application reopened and assigned bed {assigned_bed}."
+            request, f"Rejection reversed. Application reopened and assigned room {assigned_room}."
         )
     return redirect(request.META.get('HTTP_REFERER', '/admin/applications/'))
-
 
 
 @login_required(login_url='login')
@@ -542,13 +501,17 @@ def admin_reports(request):
         month__lt=timezone.now().date()
     ).count()
 
-    # Occupancy Statistics
-    total_beds = Bed.objects.count()
-    occupied_beds = Bed.objects.filter(status='occupied').count()
-    available_beds = Bed.objects.filter(status='available').count()
-    reserved_beds = Bed.objects.filter(status='reserved').count()
-
-    occupancy_rate = (occupied_beds / total_beds * 100) if total_beds > 0 else 0
+    # Total "beds" is now total slots (sum of all room capacities)
+    total_slots = Room.objects.aggregate(total=Sum('capacity'))['total'] or 0
+    # Occupied is number of tenants currently assigned to rooms
+    occupied_slots = Tenant.objects.exclude(room=None).count()
+    # Applications that are still blocking available slots (pending, pre-approved, final-approved)
+    blocking_statuses = ['pending', 'pre-approved', 'final-approved']
+    reserved_slots = Application.objects.filter(
+        status__in=blocking_statuses
+    ).count()
+    # Available = total - (occupied + reserved)
+    available_slots = total_slots - (occupied_slots + reserved_slots)
 
     # Tenant Statistics
     total_tenants = Tenant.objects.count()
@@ -577,11 +540,10 @@ def admin_reports(request):
         'pending_payments': pending_payments,
         'approved_payments': approved_payments,
         'overdue_payments': overdue_payments,
-        'total_beds': total_beds,
-        'occupied_beds': occupied_beds,
-        'available_beds': available_beds,
-        'reserved_beds': reserved_beds,
-        'occupancy_rate': f"{occupancy_rate:.1f}%",
+        'total_slots': total_slots,
+        'occupied_slots': occupied_slots,
+        'reserved_slots': reserved_slots,
+        'available_slots': available_slots,
         'total_tenants': total_tenants,
         'avg_rent': f"${avg_rent:.2f}",
         'total_infractions': total_infractions,
@@ -763,6 +725,7 @@ def infractions(request):
 
     return redirect('dashboard')
 
+
 @login_required(login_url='login')
 def upload_payment_proof(request, payment_id):
     payment = get_object_or_404(Payment, id=payment_id, tenant__user=request.user)
@@ -788,6 +751,7 @@ def upload_payment_proof(request, payment_id):
         return redirect('tenant_payments')
 
     return render(request, 'core/upload_payment_proof.html', {'payment': payment})
+
 
 @login_required(login_url='login')
 @user_passes_test(is_admin)
@@ -822,6 +786,7 @@ def review_payment_proof(request, payment_id):
 
     return render(request, 'core/review_payment_proof.html', {'payment': payment})
 
+
 @login_required(login_url='login')
 @user_passes_test(is_admin)
 def edit_payment_amount(request, payment_id):
@@ -834,6 +799,3 @@ def edit_payment_amount(request, payment_id):
             messages.success(request, "Payment amount updated.")
         return redirect('admin_payment_reviews')
     return render(request, 'core/edit_payment_amount.html', {'payment': payment})
-
-
-

@@ -29,13 +29,6 @@ class RoomViewSet(viewsets.ReadOnlyModelViewSet):
         return Room.objects.all()
 
 
-class BedViewSet(viewsets.ReadOnlyModelViewSet):
-    """API endpoint for beds"""
-    queryset = Bed.objects.all()
-    serializer_class = BedSerializer
-    permission_classes = [IsAuthenticated]
-
-
 class ApplicationViewSet(viewsets.ModelViewSet):
     """API endpoint for applications"""
     serializer_class = ApplicationSerializer
@@ -49,24 +42,25 @@ class ApplicationViewSet(viewsets.ModelViewSet):
             return Application.objects.filter(user=user)
         elif profile.role == 'admin':
             return Application.objects.all()
-
         return Application.objects.none()
 
     def create(self, request, *args, **kwargs):
         """Create new application"""
-        bed_id = request.data.get('bed_id')
+        room_id = request.data.get('room_id')
         try:
-            bed = Bed.objects.get(id=bed_id, status='available')
+            room = Room.objects.get(id=room_id)
+            # Capacity check
+            if room.available_slots() <= 0:
+                return Response({'error': 'Room is full'}, status=status.HTTP_400_BAD_REQUEST)
+
             app = Application.objects.create(
                 user=request.user,
-                bed=bed,
+                room=room,
                 status='pending'
             )
-            bed.status = 'reserved'
-            bed.save()
             return Response(ApplicationSerializer(app).data, status=status.HTTP_201_CREATED)
-        except Bed.DoesNotExist:
-            return Response({'error': 'Bed not available'}, status=status.HTTP_400_BAD_REQUEST)
+        except Room.DoesNotExist:
+            return Response({'error': 'Room not found'}, status=status.HTTP_400_BAD_REQUEST)
 
 
 class PaymentViewSet(viewsets.ReadOnlyModelViewSet):

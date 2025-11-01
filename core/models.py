@@ -1,10 +1,5 @@
-
 from django.db import models
 from django.contrib.auth.models import User
-from django.utils import timezone
-from datetime import timedelta
-from django.db.models.signals import post_save
-from django.dispatch import receiver
 from .encryption import *
 
 GENDER_CHOICES = [('M', 'Male'), ('F', 'Female')]
@@ -57,21 +52,23 @@ class Room(models.Model):
     capacity = models.IntegerField(default=2)
     created_at = models.DateTimeField(auto_now_add=True)
 
+    def current_occupancy(self):
+        # Number of pending, reserved, or occupied slots (app, tenant)
+        active_statuses = ['pending', 'pre-approved', 'final-approved']
+        app_count = self.applications.filter(status__in=active_statuses).count()
+        tenant_count = self.tenants.count()
+        return app_count + tenant_count
+
+    def available_slots(self):
+        return self.capacity - self.current_occupancy()
+
     def __str__(self):
         return f"Room {self.room_number}"
 
-class Bed(models.Model):
-    room = models.ForeignKey(Room, on_delete=models.CASCADE, related_name='beds')
-    bed_number = models.CharField(max_length=50)
-    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='available')
-    created_at = models.DateTimeField(auto_now_add=True)
-
-    def __str__(self):
-        return f"{self.room.room_number} - Bed {self.bed_number}"
 
 class Application(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='applications')
-    bed = models.ForeignKey(Bed, on_delete=models.CASCADE, related_name='applications')
+    room= models.ForeignKey(Room, on_delete=models.CASCADE, related_name='applications')
     status = models.CharField(
         max_length=20,
         choices=APP_STATUS_CHOICES,
@@ -101,7 +98,7 @@ class Application(models.Model):
 
 class Tenant(models.Model):
     user = models.OneToOneField(User, on_delete=models.CASCADE)
-    bed = models.ForeignKey(Bed, on_delete=models.SET_NULL, null=True, related_name='tenant')
+    room = models.ForeignKey(Room, on_delete=models.SET_NULL, null=True, related_name='tenant')
     check_in_date = models.DateField(null=True, blank=True)
     check_out_date = models.DateField(null=True, blank=True)
     down_payment = models.DecimalField(max_digits=10, decimal_places=2, default=0)

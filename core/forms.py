@@ -1,6 +1,6 @@
 from django import forms
 from django.contrib.auth.models import User
-from .models import UserProfile, Room, Bed, Application, Payment, MaintenanceRequest
+from .models import UserProfile, Room,  Application, Payment, MaintenanceRequest
 
 class UserRegistrationForm(forms.ModelForm):
     username = forms.CharField(max_length=150)
@@ -34,15 +34,15 @@ class RoomForm(forms.ModelForm):
         model = Room
         fields = ['section', 'room_number', 'capacity']
 
-class BedForm(forms.ModelForm):
-    class Meta:
-        model = Bed
-        fields = ['room', 'bed_number']
+
+from django import forms
+from .models import Application
 
 class ApplicationForm(forms.ModelForm):
     class Meta:
         model = Application
-        fields = ['bed']
+        fields = ['room']
+
 
 class PaymentProofForm(forms.ModelForm):
     class Meta:

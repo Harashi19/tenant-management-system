@@ -11,10 +11,6 @@ class RoomSerializer(serializers.ModelSerializer):
         model = Room
         fields = '__all__'
 
-class BedSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = Bed
-        fields = '__all__'
 
 class ApplicationSerializer(serializers.ModelSerializer):
     class Meta:
