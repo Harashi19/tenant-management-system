@@ -1,7 +1,7 @@
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib import messages
 from django.contrib.auth import authenticate, login, logout
-from django.contrib.auth.decorators import login_required
+from django.contrib.auth.decorators import login_required, user_passes_test
 from django.contrib.auth.models import User
 from django.views.decorators.http import require_POST
 from django.http import JsonResponse
@@ -15,7 +15,6 @@ from .two_factor import TwoFactorAuth
 import json
 
 
-
 def register(request):
     if request.method == 'POST':
         form = UserRegistrationForm(request.POST)
@@ -27,27 +26,19 @@ def register(request):
             password = form.cleaned_data['password']
             gender = form.cleaned_data['gender']
 
-            # Check if user already exists
-            if User.objects.filter(username=username).exists():
-                form.add_error('username', 'This username is already taken.')
-                return render(request, 'core/register.html', {'form': form})
-
-            # Create user
             user = User.objects.create_user(
                 username=username,
                 email=email,
                 first_name=first_name,
                 last_name=last_name,
-                password=password
+                password=password,
             )
 
-            # Use get_or_create to avoid duplicate profiles
-            profile, created = UserProfile.objects.get_or_create(
+            UserProfile.objects.update_or_create(
                 user=user,
                 defaults={'role': 'applicant', 'gender': gender}
             )
 
-            # Login user and redirect
             login(request, user)
             return redirect('dashboard')
     else:
@@ -57,6 +48,8 @@ def register(request):
 
 
 def login_view(request):
+    error = None
+    username = ''
     if request.method == 'POST':
         username = request.POST.get('username')
         password = request.POST.get('password')
@@ -64,16 +57,13 @@ def login_view(request):
         if user:
             login(request, user)
             profile, _ = UserProfile.objects.get_or_create(user=user)
-
             # Check if 2FA is enabled
             if profile.two_factor_enabled:
                 return redirect('verify_2fa')
-
             return redirect('dashboard')
         else:
-            return render(request, 'core/login.html', {'error': 'Invalid credentials'})
-
-    return render(request, 'core/login.html')
+            error = 'Invalid credentials'
+    return render(request, 'core/login.html', {'error': error, 'username': username})
 
 
 def logout_view(request):
@@ -85,8 +75,12 @@ def logout_view(request):
 def dashboard(request):
     user = request.user
 
-    # Ensure user has profile
-    profile, created = UserProfile.objects.get_or_create(user=user)
+    # Try to obtain profile; if genuinely missing, handle gracefully
+    try:
+        profile = UserProfile.objects.get(user=user)
+    except UserProfile.DoesNotExist:
+        # Optional: redirect user to profile creation page, or create one
+        profile = UserProfile.objects.create(user=user)
 
     context = {'profile': profile}
 
@@ -97,29 +91,18 @@ def dashboard(request):
     elif profile.role == 'tenant':
         try:
             tenant = Tenant.objects.get(user=user)
-            payments = tenant.payments.all()
-            infractions = tenant.infractions.all()
-            maintenance = tenant.maintenance_requests.all()
-            context.update({
-                'tenant': tenant,
-                'payments': payments,
-                'infractions': infractions,
-                'maintenance': maintenance,
-            })
+            context['tenant'] = tenant
+            context['payments'] = tenant.payments.all()
+            context['infractions'] = tenant.infractions.all()
+            context['maintenance'] = tenant.maintenance_requests.all()
         except Tenant.DoesNotExist:
-            context['error'] = 'Tenant profile not found'
+            context['missing_tenant'] = True
 
     elif profile.role == 'admin':
-        rooms = Room.objects.all()
-        applications = Application.objects.all()
-        payments = Payment.objects.all()
-        users = User.objects.all()
-        context.update({
-            'rooms': rooms,
-            'applications': applications,
-            'payments': payments,
-            'users': users,
-        })
+        context['rooms'] = Room.objects.all()
+        context['applications'] = Application.objects.all()
+        context['payments'] = Payment.objects.all()
+        context['users'] = User.objects.all()
 
     return render(request, 'core/dashboard.html', context)
 
@@ -128,27 +111,62 @@ def dashboard(request):
 def room_list(request):
     profile, _ = UserProfile.objects.get_or_create(user=request.user)
 
+    # Base queryset with bed counts
+    rooms = Room.objects.annotate(
+        total_beds=Count('beds', distinct=True),
+        occupied_beds=Count('beds', filter=Q(beds__status='occupied'), distinct=True),
+        available_beds=Count('beds', filter=Q(beds__status='available'), distinct=True),
+        reserved_beds=Count('beds', filter=Q(beds__status='reserved'), distinct=True)
+    )
+
+    # Filter by gender section for applicants
     if profile.role == 'applicant':
         if profile.gender:
             try:
                 section = Section.objects.get(gender=profile.gender)
-                rooms = section.rooms.all()
+                rooms = rooms.filter(section=section)
+                # Only show rooms with available beds for applicants
+                rooms = rooms.filter(available_beds__gt=0)
             except Section.DoesNotExist:
-                rooms = []
+                rooms = Room.objects.none()
         else:
-            rooms = []
-    else:
-        rooms = Room.objects.all()
+            rooms = Room.objects.none()
 
-    return render(request, 'core/room_list.html', {'rooms': rooms})
+    return render(request, 'core/room_list.html', {'rooms': rooms, 'profile': profile})
+
+
+from django.utils import timezone
+from datetime import timedelta
 
 
 @login_required(login_url='login')
 def apply_for_bed(request, bed_id):
     bed = get_object_or_404(Bed, id=bed_id)
 
+    # Gender check: Only apply for beds in applicant's section
+    profile = request.user.userprofile
+    if bed.room.section.gender and bed.room.section.gender != profile.gender:
+        # Optional: add a message!
+        return redirect('room_list')
+
+    # Prevent duplicate active applications for this bed by this user
+    active_statuses = ['pending', 'pre-approved', 'final-approved']
+    if Application.objects.filter(user=request.user, bed=bed, status__in=active_statuses).exists():
+        # Optional: add a notification
+        return redirect('dashboard')
+
     if bed.status != 'available':
         return redirect('room_list')
+    active_statuses = ['pending', 'pre-approved', 'final-approved']
+
+    if Application.objects.filter(user=request.user, status__in=active_statuses).exists():
+        # Block applying, show a notification or redirect with a message
+        Notification.objects.create(
+            user=request.user,
+            title="Application Not Allowed",
+            message="You must complete or withdraw your current application before applying for another bed."
+        )
+        return redirect('dashboard')
 
     if request.method == 'POST':
         app = Application.objects.create(
@@ -165,10 +183,12 @@ def apply_for_bed(request, bed_id):
             title="Application Submitted",
             message=f"Your application for {bed} is pending admin approval."
         )
-
+        AuditLog.objects.create(
+            user=request.user,
+            action='Apply for Bed',
+            description=f"Applied for {bed}"
+        )
         return redirect('dashboard')
-
-    return render(request, 'core/applicant_apply.html', {'bed': bed})
 
 
 @login_required(login_url='login')
@@ -185,6 +205,35 @@ def upload_proof(request, app_id):
 
 
 @login_required(login_url='login')
+def withdraw_application(request, app_id):
+    app = get_object_or_404(Application, id=app_id, user=request.user)
+    if request.method == 'POST':
+        if app.status in ['pending', 'pre-approved']:
+            app.status = 'withdrawn'
+            app.save()
+            # Unreserve the bed
+            bed = app.bed
+            if bed.status == 'reserved':
+                bed.status = 'available'
+                bed.save()
+            Notification.objects.create(
+                user=request.user,
+                title="Application Withdrawn",
+                message=f"You have withdrawn your application for {bed}."
+            )
+            AuditLog.objects.create(
+                user=request.user,
+                action='Withdraw Application',
+                description=f"Withdrew application #{app.id} for {bed}"
+            )
+            messages.success(request, "Application withdrawn and bed is now available.")
+        else:
+            messages.error(request, "Cannot withdraw at this stage.")
+    return redirect('dashboard')
+
+
+
+@login_required(login_url='login')
 def admin_applications(request):
     profile, _ = UserProfile.objects.get_or_create(user=request.user)
     if profile.role != 'admin':
@@ -194,25 +243,160 @@ def admin_applications(request):
     return render(request, 'core/admin_applications.html', {'applications': applications})
 
 
+def is_admin(user):
+    return hasattr(user, 'userprofile') and user.userprofile.role == 'admin'
+
+
+@login_required
+@user_passes_test(is_admin)
+def admin_preapprove_application(request, app_id):
+    if request.method == 'POST':
+        app = get_object_or_404(Application, id=app_id)
+        if app.status == 'pending':
+            app.status = 'pre-approved'
+            app.save()
+            messages.success(request, "Initial approval complete.")
+        else:
+            messages.error(request, "Wrong application status for initial approval.")
+    return redirect(request.META.get('HTTP_REFERER', '/admin/applications/'))
+
+
+from django.contrib.auth.decorators import login_required, user_passes_test
+from django.shortcuts import get_object_or_404, redirect
+from django.contrib import messages
+from .models import Application, UserProfile, Tenant
+
+@login_required
+@user_passes_test(is_admin)
+def admin_finalapprove_application(request, app_id):
+    if request.method == 'POST':
+        app = get_object_or_404(Application, id=app_id)
+        if app.status == 'pre-approved':
+            app.status = 'final-approved'
+            app.save()
+
+            # Set user role to tenant
+            profile = UserProfile.objects.get(user=app.user)
+            profile.role = 'tenant'
+            profile.save()
+
+            # Create Tenant record if not already present
+            tenant, created = Tenant.objects.get_or_create(
+                user=app.user,
+                defaults={
+                    'bed': app.bed,
+                    'monthly_rent': 0,    # Set as needed per your logic
+                    'down_payment': 0,    # Set as needed per your logic
+                }
+            )
+            # If already exists, update bed assignment if needed
+            if not created and tenant.bed != app.bed:
+                tenant.bed = app.bed
+                tenant.save()
+
+            # Notification to the user
+            Notification.objects.create(
+                user=app.user,
+                title="Congratulations!",
+                message=f"Your application is fully approved. You are now a tenant and have been assigned to {app.bed}."
+            )
+
+            # Audit log
+            AuditLog.objects.create(
+                user=request.user,
+                action='Final Application Approval',
+                description=f"Final approved application {app.id} and promoted {app.user.username} to tenant of bed {app.bed}."
+            )
+
+            messages.success(request, "Final approval complete. Applicant is now a tenant.")
+        else:
+            messages.error(request, "Wrong application status for final approval.")
+    return redirect(request.META.get('HTTP_REFERER', '/admin/applications/'))
+
+
 @login_required(login_url='login')
-@require_POST
-def approve_application(request, app_id):
-    profile, _ = UserProfile.objects.get_or_create(user=request.user)
-    if profile.role != 'admin':
-        return JsonResponse({'error': 'Unauthorized'}, status=403)
+@user_passes_test(is_admin)
+def reject_application(request, app_id):
+    if request.method == 'POST':
+        app = get_object_or_404(Application, id=app_id)
+        if app.status in ['pending', 'pre-approved']:
+            app.status = 'rejected'
+            app.save()
+            # Unreserve the bed
+            bed = app.bed
+            if bed.status == 'reserved':
+                bed.status = 'available'
+                bed.save()
+            AuditLog.objects.create(
+                user=request.user,
+                action='Reject Application',
+                description=f"Rejected application {app.id} for user {app.user.username}"
+            )
+            Notification.objects.create(
+                user=app.user,
+                title="Application Rejected",
+                message=f"Your application for bed {bed} was rejected. You may now apply for another bed."
+            )
+            messages.success(request, "Application rejected and bed unreserved.")
+        else:
+            messages.warning(request, "Application cannot be rejected at this stage.")
+    return redirect(request.META.get('HTTP_REFERER', '/admin/applications/'))
 
-    app = get_object_or_404(Application, id=app_id)
-    app.status = 'approved'
-    app.proof_deadline = timezone.now() + timedelta(days=7)
-    app.save()
 
-    AuditLog.objects.create(
-        user=request.user,
-        action='Approve Application',
-        description=f"Approved application {app.id} for user {app.user.username}"
-    )
+@login_required(login_url='login')
+@user_passes_test(is_admin)
+def reverse_rejection(request, app_id):
+    if request.method == 'POST':
+        app = get_object_or_404(Application, id=app_id)
 
-    return JsonResponse({'success': True})
+        if app.status != 'rejected':
+            messages.error(request, "Only rejected applications can be reversed.")
+            return redirect(request.META.get('HTTP_REFERER', '/admin/applications/'))
+
+        original_bed = app.bed
+
+        # Check if original bed is available
+        if original_bed.status == 'available':
+            assigned_bed = original_bed
+        else:
+            # Find a new available bed in the same section/gender
+            user_gender = app.user.userprofile.gender
+            available_beds = Bed.objects.filter(
+                room__section__gender=user_gender,
+                status='available'
+            ).exclude(id=original_bed.id)
+            if available_beds.exists():
+                assigned_bed = available_beds.first()
+                app.bed = assigned_bed
+            else:
+                messages.error(request, "No available slot matching the user's gender. Cannot reverse.")
+                return redirect(request.META.get('HTTP_REFERER', '/admin/applications/'))
+
+        # Set bed to reserved again and update application status
+        assigned_bed.status = 'reserved'
+        assigned_bed.save()
+
+        app.status = 'pending'  # or 'pre-approved' based on your flow
+        app.save()
+
+        Notification.objects.create(
+            user=app.user,
+            title="Application Reinstated",
+            message=f"Your application has been reopened and you have been assigned bed {assigned_bed}."
+        )
+        AuditLog.objects.create(
+            user=request.user,
+            action='Reverse Application Rejection',
+            description=(
+                f"Reversed rejection for application {app.id} - "
+                f"assigned bed {assigned_bed} to user {app.user.username}"
+            )
+        )
+        messages.success(
+            request, f"Rejection reversed. Application reopened and assigned bed {assigned_bed}."
+        )
+    return redirect(request.META.get('HTTP_REFERER', '/admin/applications/'))
+
 
 
 @login_required(login_url='login')
@@ -264,7 +448,6 @@ def tenant_payments(request):
         return redirect('dashboard')
 
 
-
 @login_required(login_url='login')
 def maintenance_requests(request):
     profile, _ = UserProfile.objects.get_or_create(user=request.user)
@@ -297,9 +480,11 @@ def notifications(request):
     notifications = request.user.notifications.all().order_by('-created_at')
     return render(request, 'core/notifications.html', {'notifications': notifications})
 
+
 @login_required(login_url='login')
 def password_change(request):
     profile, _ = UserProfile.objects.get_or_create(user=request.user)
+
 
 @login_required(login_url='login')
 def password_change_view(request):
@@ -577,3 +762,78 @@ def infractions(request):
         return render(request, 'core/infractions.html', context)
 
     return redirect('dashboard')
+
+@login_required(login_url='login')
+def upload_payment_proof(request, payment_id):
+    payment = get_object_or_404(Payment, id=payment_id, tenant__user=request.user)
+    if request.method == 'POST' and 'proof_file' in request.FILES:
+        payment.proof_file = request.FILES['proof_file']
+        payment.proof_status = 'pending'
+        payment.last_uploaded = timezone.now()
+        payment.save()
+
+        # Notify all admins
+        for admin in User.objects.filter(userprofile__role='admin'):
+            Notification.objects.create(
+                user=admin,
+                title="New Payment Proof Uploaded",
+                message=f"{request.user.username} uploaded payment proof for {payment.month.strftime('%B %Y')}. Please review."
+            )
+
+        Notification.objects.create(
+            user=request.user,
+            title="Payment Proof Uploaded",
+            message="Your payment proof has been submitted and is awaiting admin review."
+        )
+        return redirect('tenant_payments')
+
+    return render(request, 'core/upload_payment_proof.html', {'payment': payment})
+
+@login_required(login_url='login')
+@user_passes_test(is_admin)
+def review_payment_proof(request, payment_id):
+    payment = get_object_or_404(Payment, id=payment_id)
+    if request.method == 'POST':
+        action = request.POST.get('action')
+        new_amount = request.POST.get('amount')
+
+        if new_amount:
+            payment.amount = new_amount  # Admin set/correct amount
+
+        if action == 'approve':
+            payment.proof_status = 'approved'
+            payment.approved_at = timezone.now()
+            # Notify tenant and remove admin notification
+            Notification.objects.create(
+                user=payment.tenant.user,
+                title="Payment Approved",
+                message=f"Your payment for {payment.month.strftime('%B %Y')} was approved. Amount credited: {payment.amount}."
+            )
+        elif action == 'reject':
+            payment.proof_status = 'rejected'
+            Notification.objects.create(
+                user=payment.tenant.user,
+                title="Payment Rejected",
+                message=f"Your payment proof for {payment.month.strftime('%B %Y')} was rejected. Please re-upload or contact admin."
+            )
+
+        payment.save()
+        return redirect('admin_payment_reviews')
+
+    return render(request, 'core/review_payment_proof.html', {'payment': payment})
+
+@login_required(login_url='login')
+@user_passes_test(is_admin)
+def edit_payment_amount(request, payment_id):
+    payment = get_object_or_404(Payment, id=payment_id)
+    if request.method == 'POST':
+        new_amount = request.POST.get('amount')
+        if new_amount:
+            payment.amount = new_amount
+            payment.save()
+            messages.success(request, "Payment amount updated.")
+        return redirect('admin_payment_reviews')
+    return render(request, 'core/edit_payment_amount.html', {'payment': payment})
+
+
+

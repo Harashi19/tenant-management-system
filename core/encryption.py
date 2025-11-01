@@ -1,42 +1,47 @@
-from cryptography.fernet import Fernet
+from cryptography.fernet import Fernet, InvalidToken
+print(Fernet.generate_key().decode())
 from django.conf import settings
-import base64
 import hashlib
-
+import base64
 
 class DocumentEncryption:
     """Handles encryption/decryption of sensitive documents"""
 
     @staticmethod
     def get_cipher():
-        """Get cipher from settings or environment"""
-        # Generate key: from cryptography.fernet import Fernet; print(Fernet.generate_key())
-        key = settings.ENCRYPTION_KEY.encode() if hasattr(settings, 'ENCRYPTION_KEY') else Fernet.generate_key()
+        """Get cipher from settings; fail if missing or invalid"""
+        key = getattr(settings, 'ENCRYPTION_KEY', None)
+        if not key:
+            raise ValueError("ENCRYPTION_KEY is not set in Django settings.")
+        if isinstance(key, str):
+            key = key.encode()
+        # Validate: Must be 32 bytes after base64 decode and 44 chars as base64 string
+        try:
+            raw = base64.urlsafe_b64decode(key)
+            if len(raw) != 32:
+                raise ValueError
+        except Exception:
+            raise ValueError("ENCRYPTION_KEY must be a 32-byte url-safe base64-encoded string. Generate with Fernet.generate_key().")
         return Fernet(key)
 
     @staticmethod
     def encrypt_file(file_content):
         """Encrypt file content"""
         cipher = DocumentEncryption.get_cipher()
-        encrypted = cipher.encrypt(file_content)
-        return encrypted
+        return cipher.encrypt(file_content)
 
     @staticmethod
     def decrypt_file(encrypted_content):
-        """Decrypt file content"""
         cipher = DocumentEncryption.get_cipher()
         try:
-            decrypted = cipher.decrypt(encrypted_content)
-            return decrypted
-        except Exception as e:
+            return cipher.decrypt(encrypted_content)
+        except InvalidToken:
             return None
 
     @staticmethod
     def hash_file(file_content):
-        """Create hash of file for integrity check"""
         return hashlib.sha256(file_content).hexdigest()
 
     @staticmethod
     def verify_file_integrity(file_content, file_hash):
-        """Verify file hasn't been tampered with"""
         return DocumentEncryption.hash_file(file_content) == file_hash

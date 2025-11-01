@@ -8,15 +8,23 @@
         <div class="card room-card">
             <h3>Room {{ room.room_number }}</h3>
             <p>Section: <strong>{{ room.section }}</strong></p>
-            <p>Capacity: <strong>{{ room.capacity }}</strong></p>
-            
-            <h4>Available Beds:</h4>
+
+            {# Display annotated counts #}
+            <div class="room-stats">
+                <p>Total Beds: <strong>{{ room.total_beds }}</strong></p>
+                <p>Available: <strong class="text-success">{{ room.available_beds }}</strong></p>
+                <p>Occupied: <strong class="text-danger">{{ room.occupied_beds }}</strong></p>
+                <p>Reserved: <strong class="text-warning">{{ room.reserved_beds }}</strong></p>
+            </div>
+
+            <h4>Bed Details:</h4>
             <div class="beds-grid">
                 {% for bed in room.beds.all %}
                     <div class="bed-item bed-{{ bed.status }}">
                         <strong>{{ bed.bed_number }}</strong>
-                        <span>{{ bed.status }}</span>
-                        {% if bed.status == 'available' and user.userprofile.role == 'applicant' %}
+                        <span class="badge badge-{{ bed.status }}">{{ bed.get_status_display }}</span>
+
+                        {% if bed.status == 'available' and profile.role == 'applicant' %}
                             <form method="POST" action="{% url 'apply' bed.id %}" style="margin-top: 5px;">
                                 {% csrf_token %}
                                 <button type="submit" class="btn-small btn-success">Apply</button>

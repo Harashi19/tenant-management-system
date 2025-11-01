@@ -26,10 +26,21 @@ web_urlpatterns = [
     path('rooms/', views.room_list, name='room_list'),
     path('apply/<int:bed_id>/', views.apply_for_bed, name='apply'),
     path('upload-proof/<int:app_id>/', views.upload_proof, name='upload_proof'),
+    path('applications/withdraw/<int:app_id>/', views.withdraw_application, name='withdraw_application'),
+
 
     # Admin Views
     path('administrator/applications/', views.admin_applications, name='admin_applications'),
-    path('administrator/approve/<int:app_id>/', views.approve_application, name='approve_application'),
+    path('administrator/preapprove/<int:app_id>/', views.admin_preapprove_application, name='admin-preapprove'),
+    path('administrator/finalapprove/<int:app_id>/', views.admin_finalapprove_application, name='admin-finalapprove'),
+    path('administrator/reject/<int:app_id>/', views.reject_application, name='admin-reject'),
+    path('admin/reverse/<int:app_id>/', views.reverse_rejection, name='reverse_rejection'),
+    path('payments/upload-proof/<int:payment_id>/', views.upload_payment_proof, name='upload_payment_proof'),
+    path('administrator/payments/review/<int:payment_id>/', views.review_payment_proof, name='review_payment_proof'),
+    path('administrator/payments/edit/<int:payment_id>/', views.edit_payment_amount, name='edit_payment_amount'),
+
+
+
     path('administrator/reports/', views.admin_reports, name='admin_reports'),
     path('administrator/export/', views.export_data, name='export_data'),
 

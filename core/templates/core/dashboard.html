@@ -7,44 +7,57 @@
     <!-- Stats Cards -->
     <div class="stats-grid">
         {% if profile.role == 'applicant' %}
-            <div class="stat-card">
-                <h3>Applications</h3>
-                <p class="stat-number">{{ applications.count }}</p>
-            </div>
+        <div class="stat-card">
+            <h3>Applications</h3>
+            <p class="stat-number">{{ applications.count }}</p>
+
+            {% for app in applications %}
+            {% if app.status in 'pending,pre-approved' %}
+            <form method="post" action="{% url 'withdraw_application' app.id %}" style="display:inline;">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-danger btn-small"
+                        onclick="return confirm('Are you sure you want to withdraw this application?');">Withdraw
+                </button>
+            </form>
+
+            {% endif %}
+            {% endfor %}
+
+        </div>
         {% elif profile.role == 'tenant' %}
-            <div class="stat-card">
-                <h3>Room</h3>
-                <p class="stat-number">{{ tenant.bed.room.room_number }}</p>
-            </div>
-            <div class="stat-card">
-                <h3>Monthly Rent</h3>
-                <p class="stat-number">${{ tenant.monthly_rent }}</p>
-            </div>
-            <div class="stat-card">
-                <h3>Pending Payments</h3>
-                <p class="stat-number">{{ payments|length }}</p>
-            </div>
-            <div class="stat-card">
-                <h3>Infractions</h3>
-                <p class="stat-number">{{ infractions.count }}</p>
-            </div>
+        <div class="stat-card">
+            <h3>Room</h3>
+            <p class="stat-number">{{ tenant.bed.room.room_number }}</p>
+        </div>
+        <div class="stat-card">
+            <h3>Monthly Rent</h3>
+            <p class="stat-number">${{ tenant.monthly_rent }}</p>
+        </div>
+        <div class="stat-card">
+            <h3>Pending Payments</h3>
+            <p class="stat-number">{{ payments|length }}</p>
+        </div>
+        <div class="stat-card">
+            <h3>Infractions</h3>
+            <p class="stat-number">{{ infractions.count }}</p>
+        </div>
         {% elif profile.role == 'admin' %}
-            <div class="stat-card">
-                <h3>Total Users</h3>
-                <p class="stat-number">{{ users.count }}</p>
-            </div>
-            <div class="stat-card">
-                <h3>Rooms</h3>
-                <p class="stat-number">{{ rooms.count }}</p>
-            </div>
-            <div class="stat-card">
-                <h3>Pending Applications</h3>
-                <p class="stat-number">{{ applications|length }}</p>
-            </div>
-            <div class="stat-card">
-                <h3>Pending Payments</h3>
-                <p class="stat-number">{{ payments|length }}</p>
-            </div>
+        <div class="stat-card">
+            <h3>Total Users</h3>
+            <p class="stat-number">{{ users.count }}</p>
+        </div>
+        <div class="stat-card">
+            <h3>Rooms</h3>
+            <p class="stat-number">{{ rooms.count }}</p>
+        </div>
+        <div class="stat-card">
+            <h3>Pending Applications</h3>
+            <p class="stat-number">{{ applications|length }}</p>
+        </div>
+        <div class="stat-card">
+            <h3>Pending Payments</h3>
+            <p class="stat-number">{{ payments|length }}</p>
+        </div>
         {% endif %}
     </div>
 
@@ -53,37 +66,39 @@
         <h3>Recent Activity</h3>
         <table class="table">
             {% if profile.role == 'applicant' %}
-                <tr>
-                    <th>Application</th>
-                    <th>Bed</th>
-                    <th>Status</th>
-                    <th>Action</th>
-                </tr>
-                {% for app in applications %}
-                    <tr>
-                        <td>#{{ app.id }}</td>
-                        <td>{{ app.bed }}</td>
-                        <td><span class="badge badge-{{ app.status }}">{{ app.status }}</span></td>
-                        <td>
-                            {% if app.status == 'approved' and app.proof_status == 'pending' %}
-                                <a href="{% url 'upload_proof' app.id %}" class="btn-small">Upload Proof</a>
-                            {% endif %}
-                        </td>
-                    </tr>
-                {% empty %}
-                    <tr><td colspan="4">No applications yet.</td></tr>
-                {% endfor %}
+            <tr>
+                <th>Application</th>
+                <th>Bed</th>
+                <th>Status</th>
+                <th>Action</th>
+            </tr>
+            {% for app in applications %}
+            <tr>
+                <td>#{{ app.id }}</td>
+                <td>{{ app.bed }}</td>
+                <td><span class="badge badge-{{ app.status }}">{{ app.status }}</span></td>
+                <td>
+                    {% if app.status == 'approved' and app.proof_status == 'pending' %}
+                    <a href="{% url 'upload_proof' app.id %}" class="btn-small">Upload Proof</a>
+                    {% endif %}
+                </td>
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="4">No applications yet.</td>
+            </tr>
+            {% endfor %}
             {% elif profile.role == 'admin' %}
-                <tr>
-                    <th>User</th>
-                    <th>Action</th>
-                    <th>Date</th>
-                </tr>
-                <tr>
-                    <td>System</td>
-                    <td>Dashboard accessed</td>
-                    <td>Just now</td>
-                </tr>
+            <tr>
+                <th>User</th>
+                <th>Action</th>
+                <th>Date</th>
+            </tr>
+            <tr>
+                <td>System</td>
+                <td>Dashboard accessed</td>
+                <td>Just now</td>
+            </tr>
             {% endif %}
         </table>
     </div>

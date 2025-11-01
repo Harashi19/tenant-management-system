@@ -6,35 +6,66 @@
 <div class="auth-container">
     <div class="auth-card">
         <h2>Register</h2>
-        <form method="POST">
+        <form method="POST" novalidate>
             {% csrf_token %}
+
+            {# Show any non-field errors (like password mismatch) at the top #}
+            {% if form.non_field_errors %}
+                <div class="alert alert-error mb-3">
+                    {% for error in form.non_field_errors %}
+                        <div>{{ error }}</div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+
             <div class="form-group">
-                <label for="username">Username</label>
+                <label for="id_username">Username</label>
                 {{ form.username }}
+                {% if form.username.errors %}
+                    <div class="alert alert-error">{{ form.username.errors.0 }}</div>
+                {% endif %}
             </div>
             <div class="form-group">
-                <label for="email">Email</label>
+                <label for="id_email">Email</label>
                 {{ form.email }}
+                {% if form.email.errors %}
+                    <div class="alert alert-error">{{ form.email.errors.0 }}</div>
+                {% endif %}
             </div>
             <div class="form-group">
-                <label for="first_name">First Name</label>
+                <label for="id_first_name">First Name</label>
                 {{ form.first_name }}
+                {% if form.first_name.errors %}
+                    <div class="alert alert-error">{{ form.first_name.errors.0 }}</div>
+                {% endif %}
             </div>
             <div class="form-group">
-                <label for="last_name">Last Name</label>
+                <label for="id_last_name">Last Name</label>
                 {{ form.last_name }}
+                {% if form.last_name.errors %}
+                    <div class="alert alert-error">{{ form.last_name.errors.0 }}</div>
+                {% endif %}
             </div>
             <div class="form-group">
-                <label for="password">Password</label>
+                <label for="id_password">Password</label>
                 {{ form.password }}
+                {% if form.password.errors %}
+                    <div class="alert alert-error">{{ form.password.errors.0 }}</div>
+                {% endif %}
             </div>
             <div class="form-group">
-                <label for="gender">Gender</label>
-                <select name="gender" required>
-                    <option value="">-- Select Gender --</option>
-                    <option value="M">Male</option>
-                    <option value="F">Female</option>
-                </select>
+                <label for="id_confirm_password">Confirm password</label>
+                {{ form.confirm_password }}
+                {% if form.confirm_password.errors %}
+                    <div class="alert alert-error">{{ form.confirm_password.errors.0 }}</div>
+                {% endif %}
+            </div>
+            <div class="form-group">
+                <label for="id_gender">Gender</label>
+                {{ form.gender }}
+                {% if form.gender.errors %}
+                    <div class="alert alert-error">{{ form.gender.errors.0 }}</div>
+                {% endif %}
             </div>
             <button type="submit" class="btn btn-primary">Register</button>
         </form>

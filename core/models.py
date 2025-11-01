@@ -19,6 +19,14 @@ PROOF_STATUS_CHOICES = [
     ('approved', 'Approved'),
     ('rejected', 'Rejected'),
 ]
+APP_STATUS_CHOICES = [
+    ('pending', 'Pending'),            # New application, awaiting initial admin review
+    ('pre-approved', 'Pre-Approved'),  # First admin approval granted, waiting for e.g. proof, payment, or further checks
+    ('final-approved', 'Final Approved'), # Final approval - ready for check-in/tenant creation
+    ('rejected', 'Rejected'),          # Rejected at any step
+    ('withdrawn', 'Withdrawn'),
+]
+
 
 class UserProfile(models.Model):
     user = models.OneToOneField(User, on_delete=models.CASCADE)
@@ -34,15 +42,6 @@ class UserProfile(models.Model):
     def __str__(self):
         return f"{self.user.username} - {self.role}"
 
-# AUTO-CREATE USERPROFILE SIGNAL
-@receiver(post_save, sender=User)
-def create_user_profile(sender, instance, created, **kwargs):
-    if created:
-        UserProfile.objects.get_or_create(user=instance)
-
-@receiver(post_save, sender=User)
-def save_user_profile(sender, instance, **kwargs):
-    instance.userprofile.save()
 
 class Section(models.Model):
     name = models.CharField(max_length=50)
@@ -73,7 +72,11 @@ class Bed(models.Model):
 class Application(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='applications')
     bed = models.ForeignKey(Bed, on_delete=models.CASCADE, related_name='applications')
-    status = models.CharField(max_length=20, default='pending')
+    status = models.CharField(
+        max_length=20,
+        choices=APP_STATUS_CHOICES,
+        default='pending'
+    )
     proof_status = models.CharField(max_length=20, choices=PROOF_STATUS_CHOICES, default='pending')
     proof_file = models.FileField(upload_to='proofs/', null=True, blank=True)
     proof_deadline = models.DateTimeField(null=True, blank=True)
@@ -83,17 +86,15 @@ class Application(models.Model):
     proof_file_encrypted = models.BooleanField(default=True)
     proof_file_hash = models.CharField(max_length=64, blank=True)
 
-    def save_encrypted_file(model_instance, file_field_name):
-        file_field = getattr(model_instance, file_field_name)
-        if file_field:
-            content = file_field.read()
+    def save(self, *args, **kwargs):
+        if self.proof_file and not self.proof_file_hash:
+            content = self.proof_file.read()
             encrypted_content = DocumentEncryption.encrypt_file(content)
             file_hash = DocumentEncryption.hash_file(content)
-
-            # Store encrypted content
-            model_instance.proof_file_encrypted = True
-            model_instance.proof_file_hash = file_hash
-            file_field.seek(0)
+            self.proof_file_encrypted = True
+            self.proof_file_hash = file_hash
+            self.proof_file.seek(0)
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return f"App #{self.id} - {self.user.username}"
@@ -121,17 +122,15 @@ class Payment(models.Model):
     proof_file_encrypted = models.BooleanField(default=True)
     proof_file_hash = models.CharField(max_length=64, blank=True)
 
-    def save_encrypted_file(model_instance, file_field_name):
-        file_field = getattr(model_instance, file_field_name)
-        if file_field:
-            content = file_field.read()
+    def save(self, *args, **kwargs):
+        if self.proof_file and not self.proof_file_hash:
+            content = self.proof_file.read()
             encrypted_content = DocumentEncryption.encrypt_file(content)
             file_hash = DocumentEncryption.hash_file(content)
-
-            # Store encrypted content
-            model_instance.proof_file_encrypted = True
-            model_instance.proof_file_hash = file_hash
-            file_field.seek(0)
+            self.proof_file_encrypted = True
+            self.proof_file_hash = file_hash
+            self.proof_file.seek(0)
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return f"Payment - {self.tenant.user.username} - {self.month}"

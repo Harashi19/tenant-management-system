@@ -180,7 +180,7 @@ REST_FRAMEWORK = {
 }
 
 # Encryption
-ENCRYPTION_KEY = os.getenv('ENCRYPTION_KEY', '')
+ENCRYPTION_KEY = 'VtxwV4DgH01qwSCjAdOiCqkZkK7oCvpKv9IRICo-w4I='
 
 CORS_ALLOWED_ORIGINS = [
     "http://localhost:3000",

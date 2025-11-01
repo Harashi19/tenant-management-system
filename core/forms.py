@@ -3,8 +3,27 @@ from django.contrib.auth.models import User
 from .models import UserProfile, Room, Bed, Application, Payment, MaintenanceRequest
 
 class UserRegistrationForm(forms.ModelForm):
+    username = forms.CharField(max_length=150)
+    email = forms.EmailField()
+    first_name = forms.CharField(max_length=30)
+    last_name = forms.CharField(max_length=30)
     password = forms.CharField(widget=forms.PasswordInput)
+    confirm_password = forms.CharField(widget=forms.PasswordInput)
     gender = forms.ChoiceField(choices=[('M', 'Male'), ('F', 'Female')])
+
+    def clean_username(self):
+        username = self.cleaned_data['username']
+        if User.objects.filter(username=username).exists():
+            raise forms.ValidationError('This username is already taken.')
+        return username
+
+    def clean(self):
+        cleaned_data = super().clean()
+        password = cleaned_data.get("password")
+        confirm_password = cleaned_data.get("confirm_password")
+
+        if password and confirm_password and password != confirm_password:
+            self.add_error('confirm_password', 'Passwords must match.')
 
     class Meta:
         model = User

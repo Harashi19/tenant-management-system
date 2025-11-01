@@ -3,8 +3,17 @@
 {% block page_title %}Application Review{% endblock %}
 
 {% block content %}
+{% if messages %}
+<ul class="messages">
+    {% for msg in messages %}
+    <li class="message {{ msg.tags }}">{{ msg }}</li>
+    {% endfor %}
+</ul>
+{% endif %}
+
 <div class="applications-container">
     <table class="table">
+        <thead>
         <tr>
             <th>Applicant</th>
             <th>Bed</th>
@@ -13,59 +22,80 @@
             <th>Deadline</th>
             <th>Actions</th>
         </tr>
+        </thead>
+        <tbody>
         {% for app in applications %}
-            <tr>
-                <td>{{ app.user.get_full_name }}</td>
-                <td>{{ app.bed }}</td>
-                <td><span class="badge badge-{{ app.status }}">{{ app.status }}</span></td>
-                <td>
-                    {% if app.proof_file %}
-                        <a href="{{ app.proof_file.url }}" target="_blank">📄 View</a>
-                    {% else %}
-                        Pending
-                    {% endif %}
-                </td>
-                <td>{{ app.proof_deadline|date:"M d, Y" }}</td>
-                <td>
-                    {% if app.status == 'pending' %}
-                        <button onclick="approveApp({{ app.id }})" class="btn-small btn-success">Approve</button>
-                        <button onclick="rejectApp({{ app.id }})" class="btn-small btn-danger">Reject</button>
-                    {% endif %}
-                </td>
-            </tr>
+        <tr>
+            <td>{{ app.user.get_full_name|default:app.user.username }}</td>
+            <td>
+                {% if app.bed %}
+                Room {{ app.bed.room.room_number }} - Bed {{ app.bed.bed_number }}
+                {% else %}
+                N/A
+                {% endif %}
+            </td>
+            <td>
+                  <span class="badge badge-{{ app.status|slugify }}">
+                   {{ app.status|title }}
+                  </span>
+            </td>
+            <td>
+                {% if app.proof_file %}
+                <a href="{{ app.proof_file.url }}" target="_blank">📄 View</a>
+                {% else %}
+                <span class="badge badge-warning">Pending</span>
+                {% endif %}
+            </td>
+            <td>
+                {% if app.proof_deadline %}
+                {{ app.proof_deadline|date:"M d, Y" }}
+                {% else %}
+                N/A
+                {% endif %}
+            </td>
+            <td>
+                {% if app.status == 'pending' %}
+                <form method="post" action="{% url 'admin-preapprove' app.id %}" style="display:inline;">
+                    {% csrf_token %}
+                    <button type="submit" class="btn-small btn-success">Initial Approve</button>
+                </form>
+                <form method="post" action="{% url 'admin-reject' app.id %}" style="display:inline;">
+                    {% csrf_token %}
+                    <button type="submit" class="btn-small btn-danger"
+                            onclick="return confirm('Reject this application?');">Reject
+                    </button>
+                </form>
+                {% elif app.status == 'pre-approved' %}
+                <form method="post" action="{% url 'admin-finalapprove' app.id %}" style="display:inline;">
+                    {% csrf_token %}
+                    <button type="submit" class="btn-small btn-primary">Final Approve</button>
+                </form>
+                <form method="post" action="{% url 'admin-reject' app.id %}" style="display:inline;">
+                    {% csrf_token %}
+                    <button type="submit" class="btn-small btn-danger"
+                            onclick="return confirm('Reject this application?');">Reject
+                    </button>
+                </form>
+                {% if app.status == 'rejected' %}
+                <form method="post" action="{% url 'reverse_rejection' app.id %}" style="display:inline;">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-primary btn-small"
+                            onclick="return confirm('Reinstate this application?');">
+                        Reverse
+                    </button>
+                </form>
+                {% endif %}
+                {% else %}
+                <span>-</span>
+                {% endif %}
+            </td>
+        </tr>
         {% empty %}
-            <tr><td colspan="6">No applications.</td></tr>
+        <tr>
+            <td colspan="6"><em>No applications.</em></td>
+        </tr>
         {% endfor %}
+        </tbody>
     </table>
 </div>
-
-<script>
-function approveApp(appId) {
-    fetch(`/admin/approve/${appId}/`, {method: 'POST', headers: {'X-CSRFToken': getCookie('csrftoken')}})
-        .then(r => r.json())
-        .then(d => location.reload());
-}
-
-function rejectApp(appId) {
-    if(confirm('Reject this application?')) {
-        // Add rejection logic
-        location.reload();
-    }
-}
-
-function getCookie(name) {
-    let cookieValue = null;
-    if (document.cookie && document.cookie !== '') {
-        const cookies = document.cookie.split(';');
-        for (let i = 0; i < cookies.length; i++) {
-            const cookie = cookies[i].trim();
-            if (cookie.substring(0, name.length + 1) === (name + '=')) {
-                cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
-                break;
-            }
-        }
-    }
-    return cookieValue;
-}
-</script>
 {% endblock %}
