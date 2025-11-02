@@ -19,7 +19,7 @@
             </div>
 
             {% if profile.role == 'applicant' and room.available_slots > 0 %}
-                <form method="POST" action="{% url 'apply_for_room' room.id %}" style="margin-top: 10px;">
+                <form method="POST" action="{% url 'apply' room.id %}" style="margin-top: 10px;">
                     {% csrf_token %}
                     <button type="submit" class="btn btn-success">Apply</button>
                 </form>

@@ -151,7 +151,7 @@
             {% for app in recent_applications %}
                 <tr>
                     <td>{{ app.user.username }}</td>
-                    <td>{{ app.bed.room.room_number }}-{{ app.bed.bed_number }}</td>
+                    <td>Room {{ app.room.room_number }} (Section: {{ app.room.section.name }})</td>
                     <td><span class="badge badge-{{ app.status }}">{{ app.status }}</span></td>
                     <td>{{ app.created_at|date:"M d, Y" }}</td>
                     <td>{{ app.proof_deadline|date:"M d, Y"|default:"N/A" }}</td>

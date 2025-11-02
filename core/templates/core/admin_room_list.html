@@ -1,0 +1,34 @@
+{% extends 'core/base.html' %}
+{% block title %}Rooms - Admin{% endblock %}
+{% block page_title %}Rooms{% endblock %}
+
+{% block content %}
+<table class="table">
+    <thead>
+        <tr>
+            <th>Room #</th>
+            <th>Section</th>
+            <th>Total Capacity</th>
+            <th>Current Capacity</th>
+            <th>Available Slots</th>
+            <th>Actions</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for room in rooms %}
+        <tr>
+            <td>{{ room.room_number }}</td>
+            <td>{{ room.section }}</td>
+            <td>{{ room.capacity }}</td>
+            <td>{{ room.current_occupancy }}</td>
+            <td>{{ room.available_slots }}</td>
+            <td>
+                <a href="{% url 'admin_room_edit' room.id %}" class="btn btn-warning btn-sm">Edit</a>
+                <a href="{% url 'admin_room_delete' room.id %}" class="btn btn-danger btn-sm">Delete</a>
+                <a href="{% url 'admin_assign_tenant' room.id %}" class="btn btn-primary btn-sm">Assign Tenant</a>
+            </td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endblock %}

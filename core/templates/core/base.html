@@ -19,6 +19,7 @@
             <a href="{% url 'dashboard' %}" class="nav-item">📊 Dashboard</a>
             {% if user.userprofile.role == 'applicant' %}
             <a href="{% url 'room_list' %}" class="nav-item">🛏️ Browse Rooms</a>
+            <a href="{% url 'applications' %}" class="nav-item">📋 Applications</a>
             {% endif %}
             {% if user.userprofile.role == 'tenant' %}
             <a href="{% url 'payments' %}" class="nav-item">💳 Payments</a>
@@ -26,6 +27,8 @@
             {% endif %}
             {% if user.userprofile.role == 'admin' %}
             <a href="{% url 'room_list' %}" class="nav-item">🏠 Rooms</a>
+            <a href="{% url 'admin_room_list' %}" class="nav-item">🏠 Rooms</a>
+            <a href="{% url 'admin_tenants_list' %}" class="nav-item">🔑 Tenants</a>
             <a href="{% url 'admin_applications' %}" class="nav-item">📋 Applications</a>
             <a href="{% url 'payments' %}" class="nav-item">💰 Payments</a>
             {% endif %}

@@ -1,0 +1,12 @@
+{% extends 'core/base.html' %}
+{% block title %}{{ action }} Room{% endblock %}
+{% block page_title %}{{ action }} Room{% endblock %}
+
+{% block content %}
+<form method="post">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <button type="submit" class="btn btn-success">{{ action }}</button>
+    <a href="{% url 'admin_room_list' %}" class="btn btn-secondary">Cancel</a>
+</form>
+{% endblock %}

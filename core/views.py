@@ -117,13 +117,14 @@ def room_list(request):
             try:
                 section = Section.objects.get(gender=profile.gender)
                 rooms = rooms.filter(section=section)
+
             except Section.DoesNotExist:
                 rooms = Room.objects.none()
         else:
             rooms = Room.objects.none()
 
     # Show only rooms with slots
-    available_rooms = [room for room in rooms if room.available_slots() > 0]
+    available_rooms = [room for room in rooms if room.available_slots > 0]
     return render(request, 'core/room_list.html', {'rooms': available_rooms, 'profile': profile})
 
 
@@ -147,7 +148,7 @@ def apply_for_room(request, room_id):
         return redirect('dashboard')
 
     # Ensure capacity not full
-    if room.available_slots() <= 0:
+    if room.available_slots <= 0:
         messages.error(request, "This room is already full.")
         return redirect('room_list')
 
@@ -518,7 +519,7 @@ def admin_reports(request):
     avg_rent = Tenant.objects.aggregate(Avg('monthly_rent'))['monthly_rent__avg'] or 0
 
     # Recent activity
-    recent_applications = Application.objects.select_related('user', 'bed').order_by('-created_at')[:10]
+    recent_applications = Application.objects.select_related('user', 'room').order_by('-created_at')[:10]
     recent_payments = Payment.objects.select_related('tenant__user').order_by('-created_at')[:10]
 
     # Infraction Statistics
@@ -594,6 +595,8 @@ def export_data(request):
 @login_required(login_url='login')
 def setup_2fa(request):
     """Setup two-factor authentication"""
+    from .two_factor import TwoFactorAuth
+    import json
 
     user = request.user
     profile, _ = UserProfile.objects.get_or_create(user=user)
@@ -627,7 +630,7 @@ def setup_2fa(request):
                 profile.backup_codes = json.dumps(backup_codes)
                 profile.save()
 
-                return render(request, 'core/2fa_backup_codes', {
+                return render(request, 'core/2fa_backup_codes.html', {
                     'backup_codes': backup_codes
                 })
             else:
@@ -635,7 +638,7 @@ def setup_2fa(request):
                     'error': 'Invalid token'
                 })
 
-    return render(request, 'core/2fa_backup_codes.html')
+    return render(request, 'core/setup_2fa.html')
 
 
 @login_required(login_url='login')
@@ -692,6 +695,7 @@ def disable_2fa(request):
             })
 
     return render(request, 'core/disable_2fa.html')
+
 
 
 @login_required(login_url='login')
@@ -799,3 +803,106 @@ def edit_payment_amount(request, payment_id):
             messages.success(request, "Payment amount updated.")
         return redirect('admin_payment_reviews')
     return render(request, 'core/edit_payment_amount.html', {'payment': payment})
+
+@login_required(login_url='login')
+@user_passes_test(is_admin)
+def admin_room_add(request):
+    if request.method == 'POST':
+        form = RoomForm(request.POST)
+        if form.is_valid():
+            form.save()
+            messages.success(request, 'Room added.')
+            return redirect('admin_room_list')
+    else:
+        form = RoomForm()
+    return render(request, 'core/admin_room_form.html', {'form': form, 'action': 'Add'})
+
+@login_required(login_url='login')
+@user_passes_test(is_admin)
+def admin_room_edit(request, room_id):
+    room = get_object_or_404(Room, id=room_id)
+    if request.method == 'POST':
+        form = RoomForm(request.POST, instance=room)
+        if form.is_valid():
+            form.save()
+            messages.success(request, 'Room updated.')
+            return redirect('admin_room_list')
+    else:
+        form = RoomForm(instance=room)
+    return render(request, 'core/admin_room_form.html', {'form': form, 'action': 'Edit', 'room': room})
+
+@login_required(login_url='login')
+@user_passes_test(is_admin)
+def admin_room_delete(request, room_id):
+    room = get_object_or_404(Room, id=room_id)
+    if request.method == 'POST':
+        room.delete()
+        messages.success(request, 'Room deleted.')
+        return redirect('admin_room_list')
+
+    if room.tenants.exists():
+        messages.error(request, "Cannot delete a room with assigned tenants.")
+        return redirect('admin_room_list')
+
+    return render(request, 'core/admin_room_confirm_delete.html', {'room': room})
+
+
+@login_required(login_url='login')
+@user_passes_test(is_admin)
+def admin_room_list(request):
+    rooms = Room.objects.all().order_by('section', 'room_number')
+    return render(request, 'core/admin_room_list.html', {'rooms': rooms})
+
+
+@login_required(login_url='login')
+@user_passes_test(is_admin)
+def admin_assign_tenant(request, room_id):
+    room = get_object_or_404(Room, id=room_id)
+
+    # Only applicants who aren't already tenants
+    applicants = User.objects.filter(
+        userprofile__role='applicant'
+    ).exclude(tenant__isnull=False)
+
+    if request.method == 'POST':
+        user_id = request.POST.get('user_id')
+        user = get_object_or_404(User, id=user_id)
+
+        if room.available_slots() <= 0:
+            messages.error(request, "Room is full. Cannot assign more tenants.")
+            return redirect('admin_room_list')
+
+        # Promote to tenant
+        profile = user.userprofile
+        profile.role = 'tenant'
+        profile.save()
+
+        Tenant.objects.create(
+            user=user,
+            room=room,
+            monthly_rent=0,     # Or set default/ask form
+            down_payment=0,     # Or set default/ask form
+        )
+        messages.success(request, f"{user.username} is now a tenant in {room}.")
+        return redirect('admin_room_list')
+
+    return render(request, 'core/admin_assign_tenant.html', {
+        'room': room,
+        'applicants': applicants,
+        'current_capacity': room.current_occupancy,
+        'total_capacity': room.capacity,
+        'available_slots': room.available_slots,
+    })
+
+@login_required(login_url='login')
+@user_passes_test(is_admin)
+def admin_tenants_list(request):
+    tenants = Tenant.objects.select_related('user', 'room', 'room__section').order_by('room__room_number', 'user__username')
+    return render(request, 'core/admin_tenants_list.html', {'tenants': tenants})
+
+
+@login_required
+def my_applications(request):
+    applications = request.user.applications.select_related('room').order_by('-created_at')
+    return render(request, 'core/applications.html', {'applications': applications})
+

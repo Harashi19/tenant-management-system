@@ -1,0 +1,50 @@
+{% extends 'core/base.html' %}
+{% block title %}All Tenants{% endblock %}
+{% block page_title %}All Tenants{% endblock %}
+
+{% block content %}
+<div>
+    <h2>All Current Tenants</h2>
+    <table class="table">
+        <thead>
+        <tr>
+            <th>Tenant</th>
+            <th>Username</th>
+            <th>Room Number</th>
+            <th>Section</th>
+            <th>Checked In?</th>
+            <th>Check-in Date</th>
+            <th>Check-out Date</th>
+        </tr>
+        </thead>
+        <tbody>
+        {% for tenant in tenants %}
+        <tr>
+            <td>{{ tenant.user.first_name }} {{ tenant.user.last_name }}</td>
+            <td>{{ tenant.user.username }}</td>
+            <td>{{ tenant.room.room_number }}</td>
+            <td>{{ tenant.room.section.name }}</td>
+            <td>
+                {% if tenant.check_in_date %}
+                {% if not tenant.check_out_date or tenant.check_out_date > today %}
+                <span class="badge badge-success">Yes</span>
+                {% else %}
+                <span class="badge badge-danger">No</span>
+                {% endif %}
+                {% else %}
+                <span class="badge badge-danger">No</span>
+                {% endif %}
+
+            </td>
+            <td>{{ tenant.check_in_date|default:"—" }}</td>
+            <td>{{ tenant.check_out_date|default:"—" }}</td>
+        </tr>
+        {% empty %}
+        <tr>
+            <td colspan="7" class="text-center">No tenants found.</td>
+        </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

@@ -25,6 +25,7 @@ web_urlpatterns = [
     path('rooms/', views.room_list, name='room_list'),
     path('apply/<int:room_id>/', views.apply_for_room, name='apply'),
     path('upload-proof/<int:app_id>/', views.upload_proof, name='upload_proof'),
+    path('applications/', views.my_applications, name='applications'),
     path('applications/withdraw/<int:app_id>/', views.withdraw_application, name='withdraw_application'),
 
 
@@ -37,6 +38,14 @@ web_urlpatterns = [
     path('payments/upload-proof/<int:payment_id>/', views.upload_payment_proof, name='upload_payment_proof'),
     path('administrator/payments/review/<int:payment_id>/', views.review_payment_proof, name='review_payment_proof'),
     path('administrator/payments/edit/<int:payment_id>/', views.edit_payment_amount, name='edit_payment_amount'),
+    path('administrator/rooms/', views.admin_room_list, name='admin_room_list'),
+    path('administrator/rooms/add/', views.admin_room_add, name='admin_room_add'),
+    path('administator/rooms/<int:room_id>/edit/', views.admin_room_edit, name='admin_room_edit'),
+    path('administrator/rooms/<int:room_id>/delete/', views.admin_room_delete, name='admin_room_delete'),
+    path('administrator/rooms/<int:room_id>/assign/', views.admin_assign_tenant, name='admin_assign_tenant'),
+    path('administrator/tenants/', views.admin_tenants_list, name='admin_tenants_list'),
+
+
 
 
 

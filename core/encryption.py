@@ -1,5 +1,5 @@
 from cryptography.fernet import Fernet, InvalidToken
-print(Fernet.generate_key().decode())
+#print(Fernet.generate_key().decode())
 from django.conf import settings
 import hashlib
 import base64

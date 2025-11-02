@@ -1,0 +1,12 @@
+{% extends 'core/base.html' %}
+{% block title %}Delete Room{% endblock %}
+{% block page_title %}Delete Room{% endblock %}
+
+{% block content %}
+    <p>Are you sure you want to delete room <strong>{{ room }}</strong>?</p>
+    <form method="post">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-danger">Yes, Delete</button>
+        <a href="{% url 'admin_room_list' %}" class="btn btn-secondary">Cancel</a>
+    </form>
+{% endblock %}

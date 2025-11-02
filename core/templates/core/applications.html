@@ -1,0 +1,63 @@
+{% extends 'core/base.html' %}
+{% block title %}My Applications{% endblock %}
+{% block page_title %}My Applications{% endblock %}
+
+{% block content %}
+<h2>Your Bed/Room Applications</h2>
+<table class="table">
+    <thead>
+        <tr>
+            <th>Room</th>
+            <th>Status</th>
+            <th>Submitted</th>
+            <th>Deadline</th>
+            <th>Proof of Down Payment</th>
+            <th>Action</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for app in applications %}
+        <tr>
+            <td>{{ app.room.room_number }}</td>
+            <td>
+                <span class="badge badge-{{ app.status }}">{{ app.status|title }}</span>
+            </td>
+            <td>{{ app.created_at|date:"M d, Y H:i" }}</td>
+            <td>{{ app.proof_deadline|date:"M d, Y H:i"|default:"—" }}</td>
+            <td>
+                {% if app.proof_file %}
+                    <a href="{{ app.proof_file.url }}" target="_blank">View</a>
+                {% else %}
+                    <span class="text-muted">Not uploaded</span>
+                {% endif %}
+            </td>
+            <td>
+                {% if app.status == 'pre-approved' %}
+                  <!-- Show upload/replace proof form -->
+                  <form method="post" action="{% url 'upload_proof' app.id %}" enctype="multipart/form-data">
+                      {% csrf_token %}
+                      <input type="file" name="proof_file" accept="image/*,.pdf,.doc,.docx" required>
+                      <button type="submit" class="btn btn-sm btn-success">Upload POP</button>
+                  </form>
+                  {% if app.proof_file %}
+                    <small class="text-success">Proof uploaded (you can re-upload if needed)</small>
+                  {% else %}
+                    <small class="text-danger">Upload required</small>
+                  {% endif %}
+                {% elif app.status == 'pending' %}
+                    <span class="text-muted">Waiting for admin review</span>
+                {% elif app.status == 'final-approved' %}
+                    <span class="text-success">Accepted</span>
+                {% elif app.status == 'rejected' %}
+                    <span class="text-danger">Rejected</span>
+                {% elif app.status == 'withdrawn' %}
+                    <span class="text-warning">Withdrawn</span>
+                {% endif %}
+            </td>
+        </tr>
+        {% empty %}
+            <tr><td colspan="6">You have not applied for any rooms yet.</td></tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endblock %}

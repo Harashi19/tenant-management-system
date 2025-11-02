@@ -52,15 +52,17 @@ class Room(models.Model):
     capacity = models.IntegerField(default=2)
     created_at = models.DateTimeField(auto_now_add=True)
 
+    @property
     def current_occupancy(self):
-        # Number of pending, reserved, or occupied slots (app, tenant)
         active_statuses = ['pending', 'pre-approved', 'final-approved']
         app_count = self.applications.filter(status__in=active_statuses).count()
         tenant_count = self.tenants.count()
         return app_count + tenant_count
 
+    @property
     def available_slots(self):
-        return self.capacity - self.current_occupancy()
+        # No parentheses after self.current_occupancy!
+        return self.capacity - self.current_occupancy
 
     def __str__(self):
         return f"Room {self.room_number}"
@@ -98,7 +100,7 @@ class Application(models.Model):
 
 class Tenant(models.Model):
     user = models.OneToOneField(User, on_delete=models.CASCADE)
-    room = models.ForeignKey(Room, on_delete=models.SET_NULL, null=True, related_name='tenant')
+    room = models.ForeignKey(Room, on_delete=models.SET_NULL, null=True, related_name='tenants')
     check_in_date = models.DateField(null=True, blank=True)
     check_out_date = models.DateField(null=True, blank=True)
     down_payment = models.DecimalField(max_digits=10, decimal_places=2, default=0)
@@ -174,3 +176,5 @@ class AuditLog(models.Model):
 
     def __str__(self):
         return f"{self.action} - {self.created_at}"
+
+
