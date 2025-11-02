@@ -1,0 +1,145 @@
+{% extends 'core/base.html' %}
+{% block title %}Check-in Status{% endblock %}
+{% block page_title %}Check-in Request Status{% endblock %}
+
+{% block content %}
+<div class="card max-width-800">
+    <h3>🏠 Check-in Request Status</h3>
+    
+    <!-- Status Timeline -->
+    <div style="margin: 30px 0;">
+        <div style="display: flex; justify-content: space-between; align-items: center; position: relative;">
+            <!-- Progress Line -->
+            <div style="position: absolute; top: 20px; left: 0; right: 0; height: 4px; background: #333; z-index: 0;"></div>
+            <div style="position: absolute; top: 20px; left: 0; width: {% if checkin_request.status == 'pending_tenant' %}33{% elif checkin_request.status == 'pending_admin' %}66{% else %}100{% endif %}%; height: 4px; background: #00bfff; z-index: 0; transition: width 0.5s;"></div>
+            
+            <!-- Step 1: Created -->
+            <div style="text-align: center; z-index: 1; background: var(--bg-primary); padding: 0 10px;">
+                <div style="width: 40px; height: 40px; border-radius: 50%; background: #00bfff; display: flex; align-items: center; justify-content: center; margin: 0 auto 10px;">
+                    <span style="color: white; font-size: 20px;">✓</span>
+                </div>
+                <p style="font-size: 12px; color: #cccccc; margin: 0;">Created</p>
+            </div>
+            
+            <!-- Step 2: Tenant Confirmed -->
+            <div style="text-align: center; z-index: 1; background: var(--bg-primary); padding: 0 10px;">
+                <div style="width: 40px; height: 40px; border-radius: 50%; background: {% if checkin_request.tenant_confirmed %}#00bfff{% else %}#333{% endif %}; display: flex; align-items: center; justify-content: center; margin: 0 auto 10px;">
+                    <span style="color: white; font-size: 20px;">{% if checkin_request.tenant_confirmed %}✓{% else %}2{% endif %}</span>
+                </div>
+                <p style="font-size: 12px; color: #cccccc; margin: 0;">Confirmed</p>
+            </div>
+            
+            <!-- Step 3: Admin Approved -->
+            <div style="text-align: center; z-index: 1; background: var(--bg-primary); padding: 0 10px;">
+                <div style="width: 40px; height: 40px; border-radius: 50%; background: {% if checkin_request.admin_approved %}#00bfff{% else %}#333{% endif %}; display: flex; align-items: center; justify-content: center; margin: 0 auto 10px;">
+                    <span style="color: white; font-size: 20px;">{% if checkin_request.admin_approved %}✓{% else %}3{% endif %}</span>
+                </div>
+                <p style="font-size: 12px; color: #cccccc; margin: 0;">Approved</p>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Current Status Alert -->
+    {% if checkin_request.status == 'pending_tenant' %}
+    <div class="alert alert-warning">
+        <h4>⏳ Waiting for Your Confirmation</h4>
+        <p>Please confirm your check-in request and upload required documents.</p>
+        <a href="{% url 'confirm_checkin' checkin_request.id %}" class="btn btn-primary">Confirm Now</a>
+    </div>
+    {% elif checkin_request.status == 'pending_admin' %}
+    <div class="alert alert-info">
+        <h4>⏳ Pending Admin Approval</h4>
+        <p>Your check-in request has been submitted and is awaiting admin review.</p>
+        <p style="font-size: 14px; color: #999;">You will be notified via email once approved.</p>
+    </div>
+    {% elif checkin_request.status == 'approved' %}
+    <div class="alert alert-success">
+        <h4>✅ Check-in Approved!</h4>
+        <p>Congratulations! You are now checked in.</p>
+        <p><strong>Check-in Date:</strong> {{ checkin_request.actual_checkin_date|date:"F d, Y" }}</p>
+        <a href="{% url 'dashboard' %}" class="btn btn-success">Go to Dashboard</a>
+    </div>
+    {% elif checkin_request.status == 'rejected' %}
+    <div class="alert alert-error">
+        <h4>❌ Check-in Request Rejected</h4>
+        <p>Your check-in request was not approved.</p>
+        {% if checkin_request.admin_notes %}
+        <p><strong>Reason:</strong> {{ checkin_request.admin_notes }}</p>
+        {% endif %}
+        <p>Please contact administration for more information.</p>
+    </div>
+    {% endif %}
+    
+    <!-- Request Details -->
+    <div class="card" style="margin-top: 20px;">
+        <h4>Request Details</h4>
+        <table class="table">
+            <tr>
+                <td><strong>Room:</strong></td>
+                <td>{{ checkin_request.room.room_number }} ({{ checkin_request.room.section.name }})</td>
+            </tr>
+            <tr>
+                <td><strong>Requested Date:</strong></td>
+                <td>{{ checkin_request.requested_checkin_date|date:"F d, Y" }}</td>
+            </tr>
+            <tr>
+                <td><strong>Status:</strong></td>
+                <td><span class="badge badge-{{ checkin_request.status }}">{{ checkin_request.get_status_display }}</span></td>
+            </tr>
+            <tr>
+                <td><strong>Submitted:</strong></td>
+                <td>{{ checkin_request.created_at|date:"F d, Y H:i" }}</td>
+            </tr>
+            {% if checkin_request.tenant_confirmed_at %}
+            <tr>
+                <td><strong>Confirmed At:</strong></td>
+                <td>{{ checkin_request.tenant_confirmed_at|date:"F d, Y H:i" }}</td>
+            </tr>
+            {% endif %}
+            {% if checkin_request.admin_approved_at %}
+            <tr>
+                <td><strong>Approved At:</strong></td>
+                <td>{{ checkin_request.admin_approved_at|date:"F d, Y H:i" }}</td>
+            </tr>
+            <tr>
+                <td><strong>Approved By:</strong></td>
+                <td>{{ checkin_request.admin_approved_by.get_full_name }}</td>
+            </tr>
+            {% endif %}
+        </table>
+    </div>
+    
+    <!-- Documents -->
+    {% if checkin_request.tenant_confirmed %}
+    <div class="card" style="margin-top: 20px;">
+        <h4>📄 Uploaded Documents</h4>
+        <table class="table">
+            <tr>
+                <td><strong>ID Document:</strong></td>
+                <td>
+                    {% if checkin_request.id_document %}
+                        <a href="{{ checkin_request.id_document.url }}" target="_blank" class="btn btn-small btn-primary">View</a>
+                    {% else %}
+                        <span style="color: #999;">Not uploaded</span>
+                    {% endif %}
+                </td>
+            </tr>
+            <tr>
+                <td><strong>Signed Contract:</strong></td>
+                <td>
+                    {% if checkin_request.contract_signed %}
+                        <a href="{{ checkin_request.contract_signed.url }}" target="_blank" class="btn btn-small btn-primary">View</a>
+                    {% else %}
+                        <span style="color: #999;">Not uploaded</span>
+                    {% endif %}
+                </td>
+            </tr>
+        </table>
+    </div>
+    {% endif %}
+    
+    <div style="margin-top: 20px;">
+        <a href="{% url 'dashboard' %}" class="btn btn-secondary">Back to Dashboard</a>
+    </div>
+</div>
+{% endblock %}

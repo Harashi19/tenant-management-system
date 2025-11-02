@@ -2,7 +2,7 @@ from django.urls import path, include
 from rest_framework.routers import DefaultRouter
 from . import views
 from .api_views import (
-    RoomViewSet,  ApplicationViewSet,
+    RoomViewSet, ApplicationViewSet,
     PaymentViewSet, TenantViewSet, api_login, api_logout, api_dashboard
 )
 
@@ -28,7 +28,6 @@ web_urlpatterns = [
     path('applications/', views.my_applications, name='applications'),
     path('applications/withdraw/<int:app_id>/', views.withdraw_application, name='withdraw_application'),
 
-
     # Admin Views
     path('administrator/applications/', views.admin_applications, name='admin_applications'),
     path('administrator/preapprove/<int:app_id>/', views.admin_preapprove_application, name='admin-preapprove'),
@@ -39,18 +38,32 @@ web_urlpatterns = [
     path('administrator/payments/review/<int:payment_id>/', views.review_payment_proof, name='review_payment_proof'),
     path('administrator/payments/edit/<int:payment_id>/', views.edit_payment_amount, name='edit_payment_amount'),
     path('administrator/rooms/', views.admin_room_list, name='admin_room_list'),
+    path('dashboard/reports', views.admin_reports, name='admin_reports'),
     path('administrator/rooms/add/', views.admin_room_add, name='admin_room_add'),
     path('administator/rooms/<int:room_id>/edit/', views.admin_room_edit, name='admin_room_edit'),
     path('administrator/rooms/<int:room_id>/delete/', views.admin_room_delete, name='admin_room_delete'),
     path('administrator/rooms/<int:room_id>/assign/', views.admin_assign_tenant, name='admin_assign_tenant'),
     path('administrator/tenants/', views.admin_tenants_list, name='admin_tenants_list'),
 
+    # Check-in URLs
+    path('checkin/initiate/<int:tenant_id>/', views.initiate_checkin, name='initiate_checkin'),
+    path('checkin/confirm/<int:request_id>/', views.confirm_checkin, name='confirm_checkin'),
+    path('checkin/status/<int:request_id>/', views.checkin_status, name='checkin_status'),
 
+    # Admin Check-in URLs
+    path('administrator/checkin/requests/', views.admin_checkin_requests, name='admin_checkin_requests'),
+    path('admininistrator/checkin/approve/<int:request_id>/', views.admin_approve_checkin, name='admin_approve_checkin'),
 
+    # Check-out URLs
+    path('checkout/initiate/', views.initiate_checkout, name='initiate_checkout'),
+    path('checkout/confirm/<int:request_id>/', views.confirm_checkout, name='confirm_checkout'),
+    path('checkout/status/<int:request_id>/', views.checkout_status, name='checkout_status'),
 
+    # Admin Check-out URLs
+    path('administrator/checkout/requests/', views.admin_checkout_requests, name='admin_checkout_requests'),
+    path('administrator/checkout/approve/<int:request_id>/', views.admin_approve_checkout, name='admin_approve_checkout'),
 
-    path('administrator/reports/', views.admin_reports, name='admin_reports'),
-    path('administrator/export/', views.export_data, name='export_data'),
+    # Extended Dashboard
 
     # Tenant Views
     path('payments/', views.tenant_payments, name='payments'),

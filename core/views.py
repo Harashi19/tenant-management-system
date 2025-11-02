@@ -906,3 +906,476 @@ def my_applications(request):
     applications = request.user.applications.select_related('room').order_by('-created_at')
     return render(request, 'core/applications.html', {'applications': applications})
 
+
+# ============================================================================
+# CHECK-IN VIEWS
+# ============================================================================
+
+@login_required(login_url='login')
+def initiate_checkin(request, tenant_id):
+    """Tenant initiates check-in request after final approval"""
+    tenant = get_object_or_404(Tenant, id=tenant_id, user=request.user)
+    profile, _ = UserProfile.objects.get_or_create(user=request.user)
+
+    # Check if already checked in
+    if tenant.check_in_date and not tenant.check_out_date:
+        messages.error(request, "You are already checked in.")
+        return redirect('dashboard')
+
+    # Check if there's a pending check-in request
+    if CheckInRequest.objects.filter(
+            tenant=tenant,
+            status__in=['pending_tenant', 'pending_admin']
+    ).exists():
+        messages.error(request, "You already have a pending check-in request.")
+        return redirect('dashboard')
+
+    if request.method == 'POST':
+        requested_date = request.POST.get('requested_checkin_date')
+
+        # Create check-in request
+        checkin_request = CheckInRequest.objects.create(
+            tenant=tenant,
+            room=tenant.room,
+            requested_checkin_date=requested_date,
+            status='pending_tenant'
+        )
+
+        AuditLog.objects.create(
+            user=request.user,
+            action='Initiate Check-in',
+            description=f"Initiated check-in request for room {tenant.room.room_number}"
+        )
+
+        messages.success(request, "Check-in request created. Please confirm to proceed.")
+        return redirect('confirm_checkin', request_id=checkin_request.id)
+
+    context = {
+        'tenant': tenant,
+        'profile': profile,
+        'today': timezone.now().date()
+    }
+    return render(request, 'core/initiate_checkin.html', context)
+
+
+@login_required(login_url='login')
+def confirm_checkin(request, request_id):
+    """Tenant confirms check-in request and uploads documents"""
+    checkin_request = get_object_or_404(
+        CheckInRequest,
+        id=request_id,
+        tenant__user=request.user
+    )
+
+    if checkin_request.status != 'pending_tenant':
+        messages.error(request, "This check-in request cannot be confirmed at this stage.")
+        return redirect('dashboard')
+
+    if request.method == 'POST':
+        # Upload required documents
+        if 'id_document' in request.FILES:
+            checkin_request.id_document = request.FILES['id_document']
+
+        if 'contract_signed' in request.FILES:
+            checkin_request.contract_signed = request.FILES['contract_signed']
+
+        # Tenant signature/confirmation
+        checkin_request.tenant_signature = request.POST.get(
+            'signature',
+            request.user.get_full_name()
+        )
+
+        # Approve by tenant
+        checkin_request.approve_by_tenant()
+
+        # Notify admins
+        for admin in User.objects.filter(userprofile__role='admin'):
+            Notification.objects.create(
+                user=admin,
+                title="New Check-in Request",
+                message=f"{request.user.username} has confirmed their check-in request and is awaiting admin approval."
+            )
+
+        AuditLog.objects.create(
+            user=request.user,
+            action='Confirm Check-in',
+            description=f"Confirmed check-in request #{checkin_request.id}"
+        )
+
+        messages.success(request, "Check-in confirmed! Waiting for admin approval.")
+        return redirect('checkin_status', request_id=checkin_request.id)
+
+    return render(request, 'core/confirm_checkin.html', {
+        'checkin_request': checkin_request
+    })
+
+
+@login_required(login_url='login')
+def checkin_status(request, request_id):
+    """View check-in request status"""
+    checkin_request = get_object_or_404(
+        CheckInRequest,
+        id=request_id,
+        tenant__user=request.user
+    )
+
+    return render(request, 'core/checkin_status.html', {
+        'checkin_request': checkin_request
+    })
+
+
+@login_required(login_url='login')
+@user_passes_test(is_admin)
+def admin_checkin_requests(request):
+    """Admin view all pending check-in requests"""
+    profile, _ = UserProfile.objects.get_or_create(user=request.user)
+
+    if profile.role != 'admin':
+        return redirect('dashboard')
+
+    pending_requests = CheckInRequest.objects.filter(
+        status='pending_admin'
+    ).select_related('tenant__user', 'room', 'room__section')
+
+    return render(request, 'core/admin_checkin_requests.html', {
+        'pending_requests': pending_requests,
+        'profile': profile
+    })
+
+
+@login_required(login_url='login')
+@user_passes_test(is_admin)
+def admin_approve_checkin(request, request_id):
+    """Admin approves check-in after verification"""
+    profile, _ = UserProfile.objects.get_or_create(user=request.user)
+
+    if profile.role != 'admin':
+        return redirect('dashboard')
+
+    checkin_request = get_object_or_404(CheckInRequest, id=request_id)
+
+    if request.method == 'POST':
+        action = request.POST.get('action')
+        notes = request.POST.get('admin_notes', '')
+
+        if action == 'approve':
+            try:
+                checkin_request.approve_by_admin(request.user, notes)
+
+                # Notify tenant
+                Notification.objects.create(
+                    user=checkin_request.tenant.user,
+                    title="Check-in Approved!",
+                    message=f"Your check-in request has been approved. You are now checked in to {checkin_request.room.room_number}. "
+                            f"Your first payment is due for {checkin_request.actual_checkin_date.strftime('%B %Y')}."
+                )
+
+                AuditLog.objects.create(
+                    user=request.user,
+                    action='Approve Check-in',
+                    description=f"Approved check-in request #{checkin_request.id} for {checkin_request.tenant.user.username}"
+                )
+
+                # Send email
+                from .emails import EmailManager
+                EmailManager.send_checkin_approved(checkin_request)
+
+                messages.success(request, f"Check-in approved for {checkin_request.tenant.user.username}")
+            except ValueError as e:
+                messages.error(request, str(e))
+
+        elif action == 'reject':
+            checkin_request.status = 'rejected'
+            checkin_request.admin_notes = notes
+            checkin_request.save()
+
+            Notification.objects.create(
+                user=checkin_request.tenant.user,
+                title="Check-in Request Rejected",
+                message=f"Your check-in request was rejected. Reason: {notes}"
+            )
+
+            AuditLog.objects.create(
+                user=request.user,
+                action='Reject Check-in',
+                description=f"Rejected check-in request #{checkin_request.id} for {checkin_request.tenant.user.username}"
+            )
+
+            # Send email
+            from .emails import EmailManager
+            EmailManager.send_checkin_rejected(checkin_request, notes)
+
+            messages.warning(request, "Check-in request rejected.")
+
+        return redirect('admin_checkin_requests')
+
+    return render(request, 'core/admin_approve_checkin.html', {
+        'checkin_request': checkin_request,
+        'profile': profile
+    })
+
+
+# ============================================================================
+# CHECK-OUT VIEWS
+# ============================================================================
+
+@login_required(login_url='login')
+def initiate_checkout(request):
+    """Tenant initiates check-out request"""
+    profile, _ = UserProfile.objects.get_or_create(user=request.user)
+
+    try:
+        tenant = Tenant.objects.get(user=request.user)
+    except Tenant.DoesNotExist:
+        messages.error(request, "You are not registered as a tenant.")
+        return redirect('dashboard')
+
+    # Check if already checked out
+    if tenant.check_out_date:
+        messages.error(request, "You have already checked out.")
+        return redirect('dashboard')
+
+    # Check if not checked in
+    if not tenant.check_in_date:
+        messages.error(request, "You must be checked in before you can check out.")
+        return redirect('dashboard')
+
+    # Check if there's a pending check-out request
+    if CheckOutRequest.objects.filter(
+            tenant=tenant,
+            status__in=['pending_tenant', 'pending_admin']
+    ).exists():
+        messages.error(request, "You already have a pending check-out request.")
+        return redirect('dashboard')
+
+    if request.method == 'POST':
+        requested_date = request.POST.get('requested_checkout_date')
+        checkout_type = request.POST.get('checkout_type', 'normal')
+        reason = request.POST.get('reason', '')
+
+        # Create check-out request
+        checkout_request = CheckOutRequest.objects.create(
+            tenant=tenant,
+            room=tenant.room,
+            requested_checkout_date=requested_date,
+            checkout_type=checkout_type,
+            status='pending_tenant'
+        )
+
+        AuditLog.objects.create(
+            user=request.user,
+            action='Initiate Check-out',
+            description=f"Initiated check-out request from room {tenant.room.room_number}"
+        )
+
+        messages.success(request, "Check-out request created. Please review your balance and confirm.")
+        return redirect('confirm_checkout', request_id=checkout_request.id)
+
+    # Calculate current balance
+    balance = tenant.get_total_balance()
+
+    context = {
+        'tenant': tenant,
+        'balance': balance,
+        'profile': profile,
+        'today': timezone.now().date()
+    }
+    return render(request, 'core/initiate_checkout.html', context)
+
+
+@login_required(login_url='login')
+def confirm_checkout(request, request_id):
+    """Tenant confirms check-out request and reviews balance"""
+    checkout_request = get_object_or_404(
+        CheckOutRequest,
+        id=request_id,
+        tenant__user=request.user
+    )
+
+    if checkout_request.status != 'pending_tenant':
+        messages.error(request, "This check-out request cannot be confirmed at this stage.")
+        return redirect('dashboard')
+
+    # Calculate balance
+    balance = checkout_request.calculate_balance()
+
+    if request.method == 'POST':
+        reason = request.POST.get('reason', '')
+
+        # Confirm by tenant
+        checkout_request.approve_by_tenant(reason)
+
+        # Notify admins
+        for admin in User.objects.filter(userprofile__role='admin'):
+            Notification.objects.create(
+                user=admin,
+                title="New Check-out Request",
+                message=f"{request.user.username} has requested check-out. Balance: ${balance}. Requires inspection and approval."
+            )
+
+        AuditLog.objects.create(
+            user=request.user,
+            action='Confirm Check-out',
+            description=f"Confirmed check-out request #{checkout_request.id}"
+        )
+
+        messages.success(request, "Check-out confirmed! Awaiting admin inspection and approval.")
+        return redirect('checkout_status', request_id=checkout_request.id)
+
+    # Get payment details for display
+    tenant = checkout_request.tenant
+    total_paid = Payment.objects.filter(
+        tenant=tenant,
+        proof_status='approved'
+    ).aggregate(total=models.Sum('amount'))['total'] or Decimal('0.00')
+
+    total_charges = Infraction.objects.filter(
+        tenant=tenant
+    ).aggregate(total=models.Sum('charge_amount'))['total'] or Decimal('0.00')
+
+    context = {
+        'checkout_request': checkout_request,
+        'balance': balance,
+        'total_paid': total_paid,
+        'total_charges': total_charges,
+        'refund_amount': checkout_request.refund_amount,
+        'tenant': tenant
+    }
+
+    return render(request, 'core/confirm_checkout.html', context)
+
+
+@login_required(login_url='login')
+def checkout_status(request, request_id):
+    """View check-out request status"""
+    checkout_request = get_object_or_404(
+        CheckOutRequest,
+        id=request_id,
+        tenant__user=request.user
+    )
+    balance = checkout_request.calculate_balance()
+
+    return render(request, 'core/checkout_status.html', {
+        'checkout_request': checkout_request,
+        'balance': balance
+    })
+
+
+@login_required(login_url='login')
+@user_passes_test(is_admin)
+def admin_checkout_requests(request):
+    """Admin view all pending check-out requests"""
+    profile, _ = UserProfile.objects.get_or_create(user=request.user)
+
+    if profile.role != 'admin':
+        return redirect('dashboard')
+
+    pending_requests = CheckOutRequest.objects.filter(
+        status='pending_admin'
+    ).select_related('tenant__user', 'room', 'room__section')
+
+    return render(request, 'core/admin_checkout_requests.html', {
+        'pending_requests': pending_requests,
+        'profile': profile
+    })
+
+
+@login_required(login_url='login')
+@user_passes_test(is_admin)
+def admin_approve_checkout(request, request_id):
+    """Admin approves check-out after room inspection"""
+    profile, _ = UserProfile.objects.get_or_create(user=request.user)
+
+    if profile.role != 'admin':
+        return redirect('dashboard')
+
+    checkout_request = get_object_or_404(CheckOutRequest, id=request_id)
+
+    if request.method == 'POST':
+        action = request.POST.get('action')
+
+        if action == 'approve':
+            room_condition = request.POST.get('room_condition', '')
+            damages = request.POST.get('damages_noted', '')
+            notes = request.POST.get('admin_notes', '')
+
+            # Add damages as infractions if any
+            if damages:
+                damage_charge = request.POST.get('damage_charge', '0')
+                if float(damage_charge) > 0:
+                    Infraction.objects.create(
+                        tenant=checkout_request.tenant,
+                        title="Room Damage - Check-out",
+                        description=damages,
+                        charge_amount=Decimal(damage_charge)
+                    )
+
+            try:
+                checkout_request.approve_by_admin(
+                    request.user,
+                    room_condition,
+                    damages,
+                    notes
+                )
+
+                # Notify tenant
+                balance = checkout_request.final_balance
+                refund = checkout_request.refund_amount
+
+                if refund > 0:
+                    message = f"Your check-out has been approved. You have a refund of ${refund}."
+                elif balance > 0:
+                    message = f"Your check-out has been approved. You have an outstanding balance of ${balance}."
+                else:
+                    message = "Your check-out has been approved. Your account is settled."
+
+                Notification.objects.create(
+                    user=checkout_request.tenant.user,
+                    title="Check-out Approved",
+                    message=message
+                )
+
+                AuditLog.objects.create(
+                    user=request.user,
+                    action='Approve Check-out',
+                    description=f"Approved check-out request #{checkout_request.id} for {checkout_request.tenant.user.username}. Final balance: ${balance}"
+                )
+
+                # Send email
+                from .emails import EmailManager
+                EmailManager.send_checkout_approved(checkout_request)
+
+                messages.success(request, f"Check-out approved for {checkout_request.tenant.user.username}")
+            except ValueError as e:
+                messages.error(request, str(e))
+
+        elif action == 'reject':
+            notes = request.POST.get('admin_notes', '')
+            checkout_request.status = 'rejected'
+            checkout_request.admin_notes = notes
+            checkout_request.save()
+
+            Notification.objects.create(
+                user=checkout_request.tenant.user,
+                title="Check-out Request Rejected",
+                message=f"Your check-out request was rejected. Reason: {notes}"
+            )
+
+            AuditLog.objects.create(
+                user=request.user,
+                action='Reject Check-out',
+                description=f"Rejected check-out request #{checkout_request.id} for {checkout_request.tenant.user.username}"
+            )
+
+            messages.warning(request, "Check-out request rejected.")
+
+        return redirect('admin_checkout_requests')
+
+    # Calculate balance for display
+    balance = checkout_request.calculate_balance()
+
+    return render(request, 'core/admin_approve_checkout.html', {
+        'checkout_request': checkout_request,
+        'balance': balance,
+        'profile': profile
+    })

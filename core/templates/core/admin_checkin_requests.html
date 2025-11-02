@@ -1,0 +1,48 @@
+{% extends 'core/base.html' %}
+{% block title %}Check-in Requests - Admin{% endblock %}
+{% block page_title %}Pending Check-in Requests{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h3>🏠 Check-in Requests Awaiting Approval</h3>
+    
+    {% if pending_requests %}
+    <table class="table">
+        <thead>
+            <tr>
+                <th>Tenant</th>
+                <th>Email</th>
+                <th>Room</th>
+                <th>Requested Date</th>
+                <th>Documents</th>
+                <th>Confirmed At</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for request in pending_requests %}
+            <tr>
+                <td>{{ request.tenant.user.get_full_name }}</td>
+                <td>{{ request.tenant.user.email }}</td>
+                <td>{{ request.room.room_number }} ({{ request.room.section.name }})</td>
+                <td>{{ request.requested_checkin_date|date:"M d, Y" }}</td>
+                <td>
+                    {% if request.id_document %}<span class="badge badge-approved">ID ✓</span>{% endif %}
+                    {% if request.contract_signed %}<span class="badge badge-approved">Contract ✓</span>{% endif %}
+                </td>
+                <td>{{ request.tenant_confirmed_at|date:"M d, Y H:i" }}</td>
+                <td>
+                    <a href="{% url 'admin_approve_checkin' request.id %}" 
+                       class="btn btn-primary btn-small">Review & Approve</a>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <div style="text-align: center; padding: 40px; color: #999;">
+        <p>No pending check-in requests at this time.</p>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

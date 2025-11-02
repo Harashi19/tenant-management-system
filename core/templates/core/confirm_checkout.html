@@ -1,0 +1,91 @@
+{% extends 'core/base.html' %}
+{% block title %}Confirm Check-out{% endblock %}
+{% block page_title %}Review Balance & Confirm Check-out{% endblock %}
+
+{% block content %}
+<div class="card max-width-800">
+    <h3>💰 Financial Summary & Check-out Confirmation</h3>
+    
+    <div class="stats-grid">
+        <div class="stat-card">
+            <h4>Total Paid</h4>
+            <p class="stat-number" style="color: #28a745;">${{ total_paid|floatformat:2 }}</p>
+        </div>
+        <div class="stat-card">
+            <h4>Total Charges</h4>
+            <p class="stat-number" style="color: #dc3545;">${{ total_charges|floatformat:2 }}</p>
+        </div>
+        <div class="stat-card">
+            <h4>Final Balance</h4>
+            <p class="stat-number" style="color: {% if balance > 0 %}#dc3545{% elif balance < 0 %}#28a745{% else %}#cccccc{% endif %};">
+                ${{ balance|floatformat:2 }}
+            </p>
+        </div>
+        {% if refund_amount > 0 %}
+        <div class="stat-card">
+            <h4>Refund Due</h4>
+            <p class="stat-number" style="color: #00bfff;">${{ refund_amount|floatformat:2 }}</p>
+        </div>
+        {% endif %}
+    </div>
+    
+    <div class="card" style="margin-top: 20px;">
+        <h4>Check-out Details</h4>
+        <table class="table">
+            <tr>
+                <td><strong>Room:</strong></td>
+                <td>{{ checkout_request.room.room_number }} ({{ checkout_request.room.section.name }})</td>
+            </tr>
+            <tr>
+                <td><strong>Requested Date:</strong></td>
+                <td>{{ checkout_request.requested_checkout_date|date:"F d, Y" }}</td>
+            </tr>
+            <tr>
+                <td><strong>Check-out Type:</strong></td>
+                <td><span class="badge badge-{{ checkout_request.checkout_type }}">{{ checkout_request.get_checkout_type_display }}</span></td>
+            </tr>
+            <tr>
+                <td><strong>Check-in Date:</strong></td>
+                <td>{{ tenant.check_in_date|date:"F d, Y" }}</td>
+            </tr>
+        </table>
+    </div>
+    
+    <form method="POST">
+        {% csrf_token %}
+        
+        <div class="form-group">
+            <label for="reason">Additional Notes/Reason (Optional)</label>
+            <textarea name="reason" id="reason" rows="4" 
+                      placeholder="Any additional information you'd like to provide..."></textarea>
+        </div>
+        
+        <div style="background: rgba(220, 53, 69, 0.1); padding: 15px; border-radius: 8px; margin: 20px 0;">
+            <h4>⚠️ Please Note:</h4>
+            <ul style="margin: 10px 0; padding-left: 20px;">
+                <li>Admin will inspect the room for damages</li>
+                <li>Any damages will be charged to your account</li>
+                <li>Final balance will be adjusted after inspection</li>
+                {% if balance > 0 %}
+                <li><strong>You must settle the outstanding balance of ${{ balance|floatformat:2 }}</strong></li>
+                {% elif refund_amount > 0 %}
+                <li>Refund of ${{ refund_amount|floatformat:2 }} will be processed within 7-10 business days</li>
+                {% else %}
+                <li>Your account is settled - no balance due</li>
+                {% endif %}
+            </ul>
+        </div>
+        
+        <div style="display: flex; gap: 10px;">
+            <button type="submit" class="btn btn-danger">Confirm Check-out Request</button>
+            <a href="{% url 'dashboard' %}" class="btn btn-secondary">Cancel</a>
+        </div>
+    </form>
+</div>
+
+<style>
+.badge-normal { background-color: #17a2b8; color: white; }
+.badge-early { background-color: #ffc107; color: black; }
+.badge-emergency { background-color: #dc3545; color: white; }
+</style>
+{% endblock %}

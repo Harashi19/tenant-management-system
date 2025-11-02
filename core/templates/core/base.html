@@ -22,28 +22,31 @@
             <a href="{% url 'applications' %}" class="nav-item">📋 Applications</a>
             {% endif %}
             {% if user.userprofile.role == 'tenant' %}
-            <a href="{% url 'payments' %}" class="nav-item">💳 Payments</a>
-            <a href="{% url 'maintenance_requests' %}" class="nav-item">🔧 Maintenance</a>
-            {% endif %}
-            {% if user.userprofile.role == 'admin' %}
-            <a href="{% url 'room_list' %}" class="nav-item">🏠 Rooms</a>
-            <a href="{% url 'admin_room_list' %}" class="nav-item">🏠 Rooms</a>
-            <a href="{% url 'admin_tenants_list' %}" class="nav-item">🔑 Tenants</a>
-            <a href="{% url 'admin_applications' %}" class="nav-item">📋 Applications</a>
-            <a href="{% url 'payments' %}" class="nav-item">💰 Payments</a>
-            {% endif %}
-            <a href="{% url 'notifications' %}" class="nav-item">🔔 Notifications</a>
-            {% if user.userprofile.role == 'admin' %}
-            <a href="{% url 'admin_reports' %}" class="nav-item">📊 Reports</a>
-            {% endif %}
-            <hr>
-            <a href="{% url 'password_change' %}" class="nav-item">🔐 Change Password</a>
-            <a href="{% url 'setup_2fa' %}" class="nav-item">🔐 Enable 2FA</a>
-            <a href="{% url 'logout' %}" class="nav-item logout">🚪 Logout</a>
-            {% else %}
-            <a href="{% url 'login' %}" class="nav-item">Login</a>
-            <a href="{% url 'register' %}" class="nav-item">Register</a>
-            {% endif %}
+            <a href="{% url 'initiate_checkin' tenant.id %}" class="nav-item"><span>🏠 Check-In</span></a>
+                <a href="{% url 'initiate_checkout' %}" class="nav-item">🚪 Check-out</a>
+                <a href="{% url 'payments' %}" class="nav-item">💳 Payments</a>
+                <a href="{% url 'maintenance_requests' %}" class="nav-item">🔧 Maintenance</a>
+                {% endif %}
+                {% if user.userprofile.role == 'admin' %}
+                <a href="{% url 'admin_checkin_requests' %}" class="nav-item">✅ Check-ins</a>
+                <a href="{% url 'admin_checkout_requests' %}" class="nav-item">🚪 Check-outs</a>
+                <a href="{% url 'admin_room_list' %}" class="nav-item">🏠 Rooms</a>
+                <a href="{% url 'admin_tenants_list' %}" class="nav-item">🔑 Tenants</a>
+                <a href="{% url 'admin_applications' %}" class="nav-item">📋 Applications</a>
+                <a href="{% url 'payments' %}" class="nav-item">💰 Payments</a>
+                {% endif %}
+                <a href="{% url 'notifications' %}" class="nav-item">🔔 Notifications</a>
+                {% if user.userprofile.role == 'admin' %}
+                <a href="{% url 'admin_reports' %}" class="nav-item">📊 Reports</a>
+                {% endif %}
+                <hr>
+                <a href="{% url 'password_change' %}" class="nav-item">🔐 Change Password</a>
+                <a href="{% url 'setup_2fa' %}" class="nav-item">🔐 Enable 2FA</a>
+                <a href="{% url 'logout' %}" class="nav-item logout">🚪 Logout</a>
+                {% else %}
+                <a href="{% url 'login' %}" class="nav-item">Login</a>
+                <a href="{% url 'register' %}" class="nav-item">Register</a>
+                {% endif %}
         </nav>
     </aside>
 

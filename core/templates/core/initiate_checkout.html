@@ -1,0 +1,60 @@
+{% extends 'core/base.html' %}
+{% block title %}Initiate Check-out{% endblock %}
+{% block page_title %}Check-out Request{% endblock %}
+
+{% block content %}
+<div class="card max-width-600">
+    <h3>🚪 Initiate Check-out</h3>
+    
+    <div class="stats-grid" style="margin-bottom: 20px;">
+        <div class="stat-card">
+            <h4>Current Balance</h4>
+            <p class="stat-number" style="color: {% if balance > 0 %}#dc3545{% elif balance < 0 %}#28a745{% else %}#cccccc{% endif %};">
+                ${{ balance|floatformat:2 }}
+            </p>
+            <small>{% if balance > 0 %}Amount Due{% elif balance < 0 %}Credit{% else %}Settled{% endif %}</small>
+        </div>
+    </div>
+    
+    <form method="POST">
+        {% csrf_token %}
+        
+        <div class="form-group">
+            <label for="requested_checkout_date">Preferred Check-out Date</label>
+            <input type="date" name="requested_checkout_date" id="requested_checkout_date" 
+                   min="{{ today }}" required>
+        </div>
+        
+        <div class="form-group">
+            <label for="checkout_type">Check-out Type</label>
+            <select name="checkout_type" id="checkout_type" required>
+                <option value="normal">Normal Check-out</option>
+                <option value="early">Early Check-out (before contract end)</option>
+                <option value="emergency">Emergency Check-out</option>
+            </select>
+        </div>
+        
+        <div class="form-group">
+            <label for="reason">Reason for Check-out (Optional)</label>
+            <textarea name="reason" id="reason" rows="4" 
+                      placeholder="Tell us why you're checking out..."></textarea>
+        </div>
+        
+        <div style="background: rgba(255, 193, 7, 0.1); padding: 15px; border-radius: 8px; margin: 20px 0;">
+            <h4>📋 Check-out Process:</h4>
+            <ol style="margin: 10px 0; padding-left: 20px;">
+                <li>Submit request and review balance</li>
+                <li>Confirm check-out details</li>
+                <li>Admin will inspect the room</li>
+                <li>Final balance will be calculated</li>
+                <li>Refund/payment settlement processed</li>
+            </ol>
+        </div>
+        
+        <div style="display: flex; gap: 10px;">
+            <button type="submit" class="btn btn-primary">Continue to Review</button>
+            <a href="{% url 'dashboard' %}" class="btn btn-secondary">Cancel</a>
+        </div>
+    </form>
+</div>
+{% endblock %}

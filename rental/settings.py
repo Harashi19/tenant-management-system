@@ -17,7 +17,6 @@ from decouple import config
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
 
@@ -28,7 +27,6 @@ SECRET_KEY = config('SECRET_KEY')
 DEBUG = True
 
 ALLOWED_HOSTS = []
-
 
 # Application definition
 
@@ -74,7 +72,6 @@ TEMPLATES = [
 
 WSGI_APPLICATION = 'rental.wsgi.application'
 
-
 # Database
 # https://docs.djangoproject.com/en/5.2/ref/settings/#databases
 
@@ -84,7 +81,6 @@ DATABASES = {
         'NAME': BASE_DIR / 'db.sqlite3',
     }
 }
-
 
 # Password validation
 # https://docs.djangoproject.com/en/5.2/ref/settings/#auth-password-validators
@@ -104,7 +100,6 @@ AUTH_PASSWORD_VALIDATORS = [
     },
 ]
 
-
 # Internationalization
 # https://docs.djangoproject.com/en/5.2/topics/i18n/
 
@@ -115,7 +110,6 @@ TIME_ZONE = 'UTC'
 USE_I18N = True
 
 USE_TZ = True
-
 
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/5.2/howto/static-files/
@@ -129,7 +123,6 @@ MEDIA_ROOT = BASE_DIR / 'media'
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
-
 
 # Email Configuration
 EMAIL_BACKEND = config('EMAIL_BACKEND')
@@ -145,9 +138,9 @@ SITE_URL = config('SITE_URL')  # Change in production
 # Celery Configuration
 CELERY_BROKER_URL = config('CELERY_BROKER_URL')
 CELERY_RESULT_BACKEND = config('CELERY_RESULT_BACKEND')
-CELERY_ACCEPT_CONTENT = config('CELERY_ACCEPT_CONTENT')
-CELERY_TASK_SERIALIZER = config('CELERY_TASK_SERIALIZER')
-CELERY_RESULT_SERIALIZER = config('CELERY_RESULT_SERIALIZER')
+CELERY_ACCEPT_CONTENT=['json']
+CELERY_TASK_SERIALIZER='json'
+CELERY_RESULT_SERIALIZER='json'
 CELERY_TIMEZONE = config('CELERY_TIMEZONE')
 
 # Beat scheduler for periodic tasks
@@ -166,6 +159,22 @@ CELERY_BEAT_SCHEDULE = {
         'task': 'core.tasks.handle_missed_deadlines',
         'schedule': crontab(hour=23, minute=59),  # 11:59 PM daily
     },
+    'create-monthly-payments': {
+        'task': 'core.tasks.create_monthly_payments',
+        'schedule': crontab(day_of_month=1, hour=0, minute=1),
+    },
+    'send-balance-reminders': {
+        'task': 'core.tasks.send_balance_reminders',
+        'schedule': crontab(hour=14, minute=0),
+    },
+    'check-checkin-pending': {
+        'task': 'core.tasks.check_checkin_pending',
+        'schedule': crontab(hour=8, minute=0),
+    },
+    'auto-create-payments-for-new-checkins': {
+        'task': 'core.tasks.auto_create_payments_for_new_checkins',
+        'schedule': crontab(hour=1, minute=0),
+    },
 }
 # REST Framework Configuration
 REST_FRAMEWORK = {
@@ -179,7 +188,7 @@ REST_FRAMEWORK = {
     'PAGE_SIZE': 50,
 }
 
-SITE_NAME=config('SITE_NAME')
+SITE_NAME = config('SITE_NAME')
 # Encryption
 ENCRYPTION_KEY = config('ENCRYPTION_KEY')
 

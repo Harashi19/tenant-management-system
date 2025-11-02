@@ -1,0 +1,37 @@
+{% extends 'core/base.html' %}
+{% block title %}Initiate Check-in{% endblock %}
+{% block page_title %}Check-in Request{% endblock %}
+
+{% block content %}
+<div class="card max-width-600">
+    <h3>🏠 Initiate Check-in</h3>
+    
+    <div style="background: rgba(0, 191, 255, 0.1); padding: 15px; border-radius: 8px; margin: 20px 0;">
+        <p><strong>Room Assigned:</strong> {{ tenant.room.room_number }}</p>
+        <p><strong>Section:</strong> {{ tenant.room.section.name }}</p>
+        <p><strong>Monthly Rent:</strong> ${{ tenant.monthly_rent }}</p>
+        <p><strong>Down Payment:</strong> ${{ tenant.down_payment }}</p>
+    </div>
+    
+    <form method="POST">
+        {% csrf_token %}
+        <div class="form-group">
+            <label for="requested_checkin_date">Preferred Check-in Date</label>
+            <input type="date" name="requested_checkin_date" id="requested_checkin_date" 
+                   min="{{ today }}" required>
+        </div>
+        
+        <div style="background: rgba(255, 193, 7, 0.1); padding: 15px; border-radius: 8px; margin: 20px 0;">
+            <h4>📋 Required Documents (Next Step):</h4>
+            <ul style="margin: 10px 0; padding-left: 20px;">
+                <li>Valid ID (government-issued)</li>
+                <li>Signed rental contract</li>
+                <li>Proof of down payment</li>
+            </ul>
+        </div>
+        
+        <button type="submit" class="btn btn-success">Continue to Confirmation</button>
+        <a href="{% url 'dashboard' %}" class="btn btn-secondary">Cancel</a>
+    </form>
+</div>
+{% endblock %}
